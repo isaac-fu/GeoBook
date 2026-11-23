@@ -70,7 +70,7 @@ export function registerManagement(app: Express, pool: Pool, mongo: MongoClient)
       await client.query('BEGIN');
       const room = await client.query('SELECT r.id FROM rooms r JOIN properties p ON p.hotel_id=r.hotel_id WHERE r.id=$1 AND p.owner_id=$2 FOR UPDATE OF r', [id, current.id]);
       if (!room.rowCount) throw new HttpError(404, 'Room not found.');
-      const existing = await client.query("SELECT 1 FROM bookings WHERE room_id=$1 AND status='confirmed' AND stay && daterange($2,$3,'[)')", [id, stay.checkIn, stay.checkOut]);
+      const existing = await client.query("SELECT 1 FROM bookings WHERE room_id=$1 AND status IN ('confirmed','pending_payment','cancel_pending') AND stay && daterange($2,$3,'[)')", [id, stay.checkIn, stay.checkOut]);
       if (existing.rowCount) throw new HttpError(409, 'A confirmed reservation overlaps these dates.');
       await client.query("INSERT INTO room_blocks(room_id,stay,reason) VALUES($1,daterange($2,$3,'[)'),$4)", [id, stay.checkIn, stay.checkOut, reason]);
       await client.query('COMMIT'); res.status(201).json({ ok: true });

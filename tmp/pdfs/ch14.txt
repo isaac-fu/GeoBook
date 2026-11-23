@@ -1,0 +1,523 @@
+
+--- PAGE 1 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Chapter 14:  File System 
+Implementation
+
+--- PAGE 2 ---
+14.2 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Chapter 14: File System Implementation
+File-System Structure
+File-System Operations
+Directory Implementation
+Allocation Methods
+Free-Space Management 
+Efficiency and Performance
+Recovery
+Example: WAFL File System
+
+--- PAGE 3 ---
+14.3 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Objectives
+To describe the details of implementing local file systems and 
+directory structures
+To describe the implementation of remote file systems
+To discuss block allocation and free-block algorithms and trade-
+offs
+
+--- PAGE 4 ---
+14.4 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+File-System Structure
+File structure
+Logical storage unit
+Collection of related information
+File systemresides on secondary storage (disks)
+Provided user interface to storage, mapping logical to physical
+Provides efficient and convenient access to disk by allowing 
+data to be stored, located retrieved easily
+Disk provides in-place rewrite and random access
+I/O transfers performed in blocksof sectors(usually 512 
+bytes)
+File control block–storage structure consisting of information 
+about a file
+Device drivercontrols the physical device 
+File system organized into layers
+
+--- PAGE 5 ---
+14.5 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Layered File System
+
+
+--- PAGE 6 ---
+14.6 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+File System Layers
+Device drivers manage I/O devices at the I/O control layer
+Given commands like “read drive1, cylinder 72, track 2, sector 
+10, into memory location 1060”outputs low-level hardware 
+specific commands to hardware controller
+Basic file system given command like “retrieve block 123”
+translates to device driver
+Also manages memory buffers and caches (allocation, freeing, 
+replacement) 
+Buffers hold data in transit
+Caches hold frequently used data
+File organization module understands files, logical address, and 
+physical blocks
+Translates logical block # to physical block #
+Manages free space, disk allocation
+
+--- PAGE 7 ---
+14.7 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+File System Layers (Cont.)
+Logical file system manages metadata information
+Translates file name into file number, file handle, location by 
+maintaining file control blocks (inodesin UNIX)
+Directory management
+Protection
+Layering useful for reducing complexity and redundancy, but 
+adds overhead and can decrease performanceTranslates file 
+name into file number, file handle, location by maintaining file 
+control blocks (inodesin UNIX)
+Logical layers can be implemented by any coding method 
+according to OS designer
+
+--- PAGE 8 ---
+14.8 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+File System Layers (Cont.)
+Many file systems, sometimes many within an operating 
+system
+Each with its own format (CD-ROM is ISO 9660; Unix has 
+UFS, FFS;  Windows has FAT, FAT32, NTFS as well as 
+floppy, CD, DVD Blu-ray, Linux has more than 40 types, 
+with extended file system ext2 and ext3 leading; plus 
+distributed file systems, etc.)
+New ones still arriving –ZFS, GoogleFS, Oracle ASM, 
+FUSE
+
+--- PAGE 9 ---
+14.9 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+File-System Implementation
+We have system calls at the API level, but how do we implement 
+their functions?
+On-disk and in-memory structures
+Boot control blockcontains info needed by system to boot OS 
+from that volume
+Needed if volume contains OS, usually first block of volume
+Volume control block (superblock, master file table)contains 
+volume details
+Total # of blocks, # of free blocks, block size, free block 
+pointers or array
+Directory structure organizes the files
+Names and inode numbers, master file table
+
+--- PAGE 10 ---
+14.10 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+File-System Implementation (Cont.)
+Per-file File Control Block (FCB)contains many details about 
+the file
+inode number, permissions, size, dates
+NFTS stores into in master file table  using relational DB 
+structures
+
+
+--- PAGE 11 ---
+14.11 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+In-Memory File System Structures
+Mount table storing file system mounts, mount points, file 
+system types
+The following figure illustrates the necessary file system 
+structures provided by the operating systems
+Figure 12-3(a) refers to opening a file
+Figure 12-3(b) refers to reading a file
+Plus buffers hold data blocks from secondary storage
+Open returns a file handle for subsequent use
+Data from read eventually copied to specified user process 
+memory address
+
+--- PAGE 12 ---
+14.12 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+In-Memory File System Structures
+
+
+--- PAGE 13 ---
+14.13 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Directory Implementation
+Linear listof file names with pointer to the data blocks
+Simple to program
+Time-consuming to execute
+4Linear search time
+4Could keep ordered alphabetically via linked list or use 
+B+ tree
+Hash Table–linear list with hash data structure
+Decreases directory search time
+Collisions–situations where two file names hash to the 
+same location
+Only good if entries are fixed size, or use chained-overflow 
+method
+
+--- PAGE 14 ---
+14.14 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Allocation Methods -Contiguous
+An allocation method refers to how disk blocks are allocated for 
+files:
+Contiguous allocation –each file occupies set of contiguous 
+blocks
+Best performance in most cases
+Simple –only starting location (block #) and length (number 
+of blocks) are required
+Problems include finding space for file, knowing file size, 
+external fragmentation, need for compaction off-line
+(downtime) or on-line
+
+--- PAGE 15 ---
+14.15 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Contiguous Allocation
+Mapping from logical to physical
+LA/512
+Q
+R
+Block to be accessed = Q + 
+starting address
+Displacement into block = R
+
+
+--- PAGE 16 ---
+14.16 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Extent-Based Systems
+Many newer file systems (i.e., Veritas File System) use a 
+modified contiguous allocation scheme
+Extent-based file systems allocate disk blocks in extents
+An extentis a contiguous block of disks
+Extents are allocated for file allocation
+A file consists of one or more extents
+
+--- PAGE 17 ---
+14.17 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Allocation Methods -Linked
+Linked allocation –each file a linked list of blocks
+File ends at nil pointer
+No external fragmentation
+Each block contains pointer to next block
+No compaction, external fragmentation
+Free space management system called when new block 
+needed
+Improve efficiency by clustering blocks into groups but 
+increases internal fragmentation
+Reliability can be a problem
+Locating a block can take many I/Os and disk seeks
+
+--- PAGE 18 ---
+14.18 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Allocation Methods –Linked (Cont.)
+FAT (File Allocation Table) variation
+Beginning of volume has table, indexed by block number
+Much like a linked list, but faster on disk and cacheable 
+New block allocation simple
+
+--- PAGE 19 ---
+14.19 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Linked Allocation
+Each file is a linked list of disk blocks: blocks may be scattered 
+anywhere on the disk
+pointerblock      =
+Mapping
+Block to be accessed is the Qth block in the linked chain of blocks 
+representing the file.
+Displacement into block = R + 1
+LA/511
+Q
+R
+
+--- PAGE 20 ---
+14.20 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Linked Allocation
+
+
+--- PAGE 21 ---
+14.21 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+File-Allocation Table
+
+
+--- PAGE 22 ---
+14.22 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Allocation Methods -Indexed
+Indexed allocation
+Each file has its own index block(s) of pointers to its data blocks
+Logical view
+index table
+
+--- PAGE 23 ---
+14.23 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Example of Indexed Allocation
+
+
+--- PAGE 24 ---
+14.24 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Indexed Allocation (Cont.)
+Need index table
+Random access
+Dynamic access without external fragmentation, but have overhead 
+of index block
+Mapping from logical to physical in a file of maximum size of 256K 
+bytes and block size of 512 bytes.  We need only 1 block for index 
+table
+LA/512
+Q
+R
+Q = displacement into index table
+R = displacement into block
+
+--- PAGE 25 ---
+14.25 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Indexed Allocation –Mapping (Cont.)
+Mapping from logical to physical in a file of unbounded length (block 
+size of 512 words)
+Linked scheme –Link blocks of index table (no limit on size)
+LA / (512 x 511)
+Q1
+R1
+Q1 = block of index table
+R1 is used as follows:
+R1 / 512
+Q2
+R2
+Q2 = displacement into block of index table
+R2 displacement into block of file:
+
+--- PAGE 26 ---
+14.26 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Indexed Allocation –Mapping (Cont.)
+Two-level index (4K blocks could store 1,024 four-byte pointers in outer 
+index -> 1,048,567 data blocks and file size of up to 4GB)
+LA / (512 x 512)
+Q1
+R1
+Q1 = displacement into outer-index
+R1 is used as follows:
+R1 / 512
+Q2
+R2
+Q2 = displacement into block of index table
+R2 displacement into block of file:
+
+--- PAGE 27 ---
+14.27 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Indexed Allocation –Mapping (Cont.)
+
+
+--- PAGE 28 ---
+14.28 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Combined Scheme:  UNIX UFS 
+More index blocks than can be addressed with 32-bit file pointer
+4K bytes per block, 32-bit addresses
+
+--- PAGE 29 ---
+14.29 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Performance
+Best method depends on file access type
+Contiguous great for sequential and random
+Linked good for sequential, not random
+Declare access type at creation -> select either contiguous or 
+linked
+Indexed more complex
+Single block access could require 2 index block reads then 
+data block read
+Clustering can help improve throughput, reduce CPU 
+overhead
+
+--- PAGE 30 ---
+14.30 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Performance (Cont.)
+Adding instructions to the execution path to save one disk I/O is 
+reasonable
+Intel Core i7 Extreme Edition 990x (2011) at 3.46Ghz = 159,000 
+MIPS
+4http://en.wikipedia.org/wiki/Instructions_per_second
+Typical disk drive at 250 I/Os per second
+4159,000 MIPS / 250 = 630 million instructions during one 
+disk I/O 
+Fast SSD drives provide 60,000 IOPS
+4159,000 MIPS / 60,000 = 2.65 millions instructions during 
+one disk I/O
+
+--- PAGE 31 ---
+14.31 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Free-Space Management
+File system maintains free-space list to track available blocks/clusters
+(Using term “block”for simplicity)
+Bit vector or bit map (nblocks)
+…
+012 n-1
+bit[i] =
+1 Þ block[i] free
+0 Þ block[i] occupied
+Block number calculation
+(number of bits per word) *
+(number of 0-value words) +
+offset of first 1 bit
+CPUs have instructions to return offset within word of first “1” bit
+
+--- PAGE 32 ---
+14.32 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Free-Space Management (Cont.)
+Bit map requires extra space
+Example:
+block size = 4KB =  212bytes
+disk size = 240bytes (1 terabyte)
+n= 240/212= 228bits (or 32MB)
+if clusters of 4 blocks -> 8MB of memory
+Easy to get contiguous files
+
+--- PAGE 33 ---
+14.33 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Linked Free Space List on Disk
+ Linked list (free list)
+ Cannot get contiguous 
+space easily
+ No waste of space
+ No need to traverse the 
+entire list (if # free blocks 
+recorded)
+
+--- PAGE 34 ---
+14.34 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Free-Space Management (Cont.)
+Grouping 
+Modify linked list to store address of next n-1free blocks in first 
+free block, plus a pointer to next block that contains free-block-
+pointers (like this one)
+Counting
+Because space is frequently contiguously used and freed,  with 
+contiguous-allocation allocation, extents, or clustering
+4Keep address of first free block and count of following free 
+blocks
+4Free space list then has entries containing addresses and 
+counts
+
+--- PAGE 35 ---
+14.35 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Free-Space Management (Cont.)
+Space Maps
+Used in ZFS
+Consider meta-data I/O on very large file systems
+4Full data structures like bit maps couldn’t fit in memory -> 
+thousands of I/Os
+Divides device space into metaslab units and manages metaslabs
+4Given volume can contain hundreds of metaslabs
+Each metaslab has associated space map
+4Uses counting algorithm
+But records to log file rather than file system
+4Log of all block activity, in time order, in counting format
+Metaslab activity -> load space map into memory in balanced-tree 
+structure, indexed  by offset
+4Replay log into that structure
+4Combine contiguous free blocks into single entry
+
+--- PAGE 36 ---
+14.36 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Efficiency and Performance
+Efficiency dependent on:
+Disk allocation and directory algorithms
+Types of data kept in file’s directory entry
+Pre-allocation or as-needed allocation of metadata 
+structures
+Fixed-size or varying-size data structures
+
+--- PAGE 37 ---
+14.37 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Efficiency and Performance (Cont.)
+Performance
+Keeping data and metadata close together
+Buffer cache –separate section of main memory for frequently 
+used blocks
+Synchronous writes sometimes requested by apps or needed 
+by OS
+4No buffering / caching –writes must hit disk before 
+acknowledgement
+4Asynchronouswrites more common, buffer-able, faster
+Free-behind and read-ahead –techniques to optimize 
+sequential access
+Reads frequently slower than writes
+
+--- PAGE 38 ---
+14.38 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page Cache
+A page cachecaches pages rather than disk blocks using virtual 
+memory techniques and addresses
+Memory-mapped I/O uses a page cache
+Routine I/O through the file system uses the buffer (disk) cache
+This leads to the following figure
+
+--- PAGE 39 ---
+14.39 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+I/O Without a Unified Buffer Cache
+
+
+--- PAGE 40 ---
+14.40 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Unified Buffer Cache
+A unified buffer cache uses the same page cache to cache 
+both memory-mapped pages and ordinary file system I/O to 
+avoid double caching
+But which caches get priority, and what replacement 
+algorithms to use?
+
+--- PAGE 41 ---
+14.41 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+I/O Using a Unified Buffer Cache
+
+
+--- PAGE 42 ---
+14.42 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Recovery
+Consistency checking–compares data in directory structure 
+with data blocks on disk, and tries to fix inconsistencies
+Can be slow and sometimes fails
+Use system programs to back updata from disk to another 
+storage device (magnetic tape, other magnetic disk, optical)
+Recover lost file or disk by restoringdata from backup
+
+--- PAGE 43 ---
+14.43 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Log Structured File Systems
+Log structured(or journaling) file systems record each metadata 
+update to the file system as a transaction
+All transactions are written to a log
+A transaction is considered committed once it is written to the 
+log (sequentially)
+Sometimes to a separate device or section of disk
+However, the file system may not yet be updated
+The transactions in the log are asynchronously written to the file 
+system structures
+When the file system structures are modified, the transaction is 
+removed from the log
+If the file system crashes, all remaining transactions in the log must 
+still be performed
+Faster recovery from crash, removes chance of inconsistency of 
+metadata
+
+--- PAGE 44 ---
+14.44 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Example: WAFL File System
+Used on Network Appliance “Filers”–distributed file system 
+appliances
+“Write-anywhere file layout”
+Serves up NFS, CIFS, http, ftp
+Random I/O optimized, write optimized
+NVRAM for write caching
+Similar to Berkeley Fast File System, with extensive 
+modifications
+
+--- PAGE 45 ---
+14.45 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+The WAFL File Layout
+
+
+--- PAGE 46 ---
+14.46 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Snapshots in WAFL
+
+
+--- PAGE 47 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+End of Chapter 14

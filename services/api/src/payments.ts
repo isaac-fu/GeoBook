@@ -3,6 +3,7 @@ import type { Pool, PoolClient } from 'pg';
 import Stripe from 'stripe';
 import { z } from 'zod';
 import { HttpError, route, user } from './http.js';
+import { emit } from './bookings.js';
 
 export function sandboxStripe(key = process.env.STRIPE_SECRET_KEY): Stripe | undefined {
   if (!key) return undefined;
@@ -38,6 +39,7 @@ export function checkoutUrl(value: string | null) {
   return url.toString();
 }
 export function payments(pool: Pool, stripe: Stripe | undefined = sandboxStripe()) {
+  const required = !!stripe && process.env.PAYMENT_REQUIRED !== 'false';
   const base = new URL(process.env.PUBLIC_APP_URL || 'http://localhost:8080/');
   if (!['https:', 'http:'].includes(base.protocol) || base.username || base.password) throw new Error('Invalid PUBLIC_APP_URL');
   base.hash = '/bookings'; base.search = '';
@@ -49,6 +51,7 @@ export function payments(pool: Pool, stripe: Stripe | undefined = sandboxStripe(
     if (Date.now() - new Date(payment.created_at).getTime() > 23 * 3600000) throw new HttpError(503, 'This checkout needs operator reconciliation before it can continue.');
     const result = await api.checkout.sessions.create({ mode: 'payment', allowed_payment_method_types: ['card'],
       adaptive_pricing: { enabled: false },
+      ...(payment.session_expires_at ? { expires_at: Number(payment.session_expires_at) } : {}),
       client_reference_id: booking.id, success_url: base.toString(), cancel_url: base.toString(),
       line_items: [{ quantity: 1, price_data: { currency: booking.currency.toLowerCase(), unit_amount: booking.total_cents,
         product_data: { name: 'GeoBook demo reservation — sandbox payment' } } }],
@@ -96,10 +99,65 @@ export function payments(pool: Pool, stripe: Stripe | undefined = sandboxStripe(
     await client.query("UPDATE sandbox_payments SET status=$1 WHERE booking_id=$2 AND status<>'refunded'", [status, booking.id]);
     return status;
   }
-  async function cancel(client: PoolClient, booking: any) {
-    const result = await client.query('SELECT * FROM sandbox_payments WHERE booking_id=$1', [booking.id]);
-    if (!result.rowCount || result.rows[0].status === 'refunded' || result.rows[0].status === 'expired') return;
-    await sync(client, booking, await session(client, booking, result.rows[0]), true);
+  async function finish(client: PoolClient, booking: any, status: 'confirmed'|'cancelled'|'expired') {
+    if (booking.status === status) return;
+    // Terminal reservations never resurrect. A late successful payment is refunded instead.
+    if (['cancelled','expired'].includes(booking.status)) return;
+    await client.query("UPDATE bookings SET status=$1,cancelled_at=CASE WHEN $1='cancelled' THEN now() ELSE cancelled_at END WHERE id=$2", [status, booking.id]);
+    await emit(client, status === 'confirmed' ? 'booking.created' : status === 'expired' ? 'booking.expired' : 'booking.cancelled', booking);
+    booking.status = status;
+  }
+  async function settle(client: PoolClient, booking: any, current: Stripe.Checkout.Session) {
+    validateSession(current, booking);
+    const cancelling = !!booking.cancel_requested_at || ['cancel_pending','cancelled','expired'].includes(booking.status);
+    const overdue = booking.status === 'pending_payment' && new Date(booking.hold_expires_at).getTime() <= Date.now();
+    if (overdue && !cancelling && current.status === 'open') {
+      try { current = await provider().checkout.sessions.expire(current.id); }
+      catch { current = await provider().checkout.sessions.retrieve(current.id); }
+      validateSession(current, booking);
+      if (current.status === 'open') throw new HttpError(503, 'Checkout could not be closed. Recovery will retry.');
+    }
+    const status = await sync(client, booking, current, cancelling);
+    if (overdue && status === 'pending' && Date.now() - new Date(booking.hold_expires_at).getTime() > 30*60000) throw new HttpError(503, 'Payment remains unresolved; operator reconciliation is required.');
+    if (cancelling && ['expired','refunded'].includes(status)) await finish(client, booking, 'cancelled');
+    else if (booking.status === 'pending_payment' && status === 'paid') await finish(client, booking, 'confirmed');
+    else if (booking.status === 'pending_payment' && status === 'expired') await finish(client, booking, 'expired');
+    await client.query("UPDATE sandbox_payments SET checked_at=now(),attempts=0,last_error=NULL,needs_review=false,recovery_requested=false,next_attempt_at=now()+interval '60 seconds' WHERE booking_id=$1", [booking.id]);
+    return status;
+  }
+  async function reconcile(id: string, background = false) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE SKIP LOCKED', [id]);
+      if (!result.rowCount) { await client.query('COMMIT'); return { skipped: true }; }
+      const booking = result.rows[0], payment = (await client.query('SELECT * FROM sandbox_payments WHERE booking_id=$1', [id])).rows[0];
+      if (background && payment && (payment.needs_review || new Date(payment.next_attempt_at).getTime() > Date.now())) { await client.query('COMMIT'); return { skipped: true }; }
+      if (!payment || (!payment.session_started_at && !payment.session_id)) {
+        if (booking.cancel_requested_at) await finish(client, booking, 'cancelled');
+        else if (booking.status === 'pending_payment' && new Date(booking.hold_expires_at).getTime() <= Date.now()) await finish(client, booking, 'expired');
+        if (payment) await client.query("UPDATE sandbox_payments SET status=CASE WHEN $2 IN ('cancelled','expired') THEN 'expired' ELSE status END,checked_at=now(),next_attempt_at=now()+interval '30 seconds' WHERE booking_id=$1", [id, booking.status]);
+      } else await settle(client, booking, await session(client, booking, payment));
+      await client.query('COMMIT'); return { status: booking.status };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      const message = error instanceof HttpError ? error.message : 'Payment provider request failed; recovery will retry.';
+      const waiting = /pending|still processing|not complete/i.test(message);
+      const permanent = error instanceof HttpError && (error.status === 409 || /reconciliation/i.test(message));
+      await client.query(`UPDATE sandbox_payments p SET attempts=attempts+1,last_error=$2,checked_at=now(),
+        needs_review=$3 OR (NOT $4 AND attempts>=11),
+        next_attempt_at=now()+make_interval(secs=>CASE WHEN $4 THEN 60 ELSE least(900,30*power(2,least(attempts,5)))::int END)
+        WHERE booking_id=$1 AND EXISTS(SELECT 1 FROM bookings b WHERE b.id=p.booking_id AND
+          (b.status IN ('pending_payment','cancel_pending') OR p.status='pending' OR p.recovery_requested))`, [id,message,permanent,waiting]);
+      return { pending: true };
+    } finally { client.release(); }
+  }
+  async function reconcileBatch() {
+    const due = await pool.query(`SELECT p.booking_id FROM sandbox_payments p JOIN bookings b ON b.id=p.booking_id
+      WHERE NOT p.needs_review AND p.next_attempt_at<=now() AND
+      (b.status IN ('pending_payment','cancel_pending') OR p.status='pending' OR p.recovery_requested) ORDER BY p.next_attempt_at LIMIT 25`);
+    for (const row of due.rows) await reconcile(row.booking_id, true);
+    return due.rowCount;
   }
   function webhook(app: Express) {
     app.post('/api/payments/webhook', express.raw({ type: 'application/json', limit: '256kb' }), route(async (req, res) => {
@@ -121,7 +179,7 @@ export function payments(pool: Pool, stripe: Stripe | undefined = sandboxStripe(
         if (!result.rowCount) {
           const reference = z.uuid().safeParse(incoming.client_reference_id);
           if (reference.success) {
-            result = await client.query('SELECT b.* FROM bookings b JOIN sandbox_payments p ON p.booking_id=b.id WHERE b.id=$1 AND p.session_id IS NULL FOR UPDATE OF b', [reference.data]);
+            result = await client.query('SELECT b.* FROM bookings b JOIN sandbox_payments p ON p.booking_id=b.id WHERE b.id=$1 AND p.session_id IS NULL AND p.session_started_at IS NOT NULL FOR UPDATE OF b', [reference.data]);
           }
           if (!result.rowCount) { await client.query('COMMIT'); res.json({ received: true }); return; }
           const payment = (await client.query('SELECT * FROM sandbox_payments WHERE booking_id=$1', [result.rows[0].id])).rows[0];
@@ -130,35 +188,61 @@ export function payments(pool: Pool, stripe: Stripe | undefined = sandboxStripe(
         }
         // Retrieve authoritative state so duplicate or reordered events are harmless.
         const current = await provider().checkout.sessions.retrieve(incoming.id);
-        await sync(client, result.rows[0], current, result.rows[0].status === 'cancelled');
+        await settle(client, result.rows[0], current);
         await client.query('COMMIT'); res.json({ received: true });
-      } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
+      } catch (e) {
+        await client.query('ROLLBACK');
+        await client.query('UPDATE sandbox_payments SET recovery_requested=true,next_attempt_at=now() WHERE session_id=$1', [incoming.id]);
+        throw e;
+      } finally { client.release(); }
     }));
   }
   function routes(app: Express) {
-    app.get('/api/payments/config', (_req, res) => { res.json({ enabled: !!stripe, sandbox: true }); });
+    app.get('/api/payments/config', (_req, res) => { res.json({ enabled: !!stripe, sandbox: true, required, initialHoldMinutes: 15, checkoutMinutes: 35 }); });
+    app.get('/api/admin/payments', route(async (_req, res) => {
+      user(res, ['admin']);
+      res.json({ data: (await pool.query(`SELECT b.id,b.hotel_name,b.status,b.hold_expires_at,b.cancel_requested_at,p.status AS payment_status,
+        p.attempts,p.last_error,p.needs_review,p.checked_at,p.next_attempt_at FROM bookings b JOIN sandbox_payments p ON p.booking_id=b.id
+        WHERE b.status IN ('pending_payment','cancel_pending') OR p.needs_review ORDER BY p.needs_review DESC,p.next_attempt_at LIMIT 200`)).rows });
+    }));
+    app.post('/api/admin/payments/:id/retry', route(async (req, res) => {
+      user(res, ['admin']); const id = z.uuid().parse(req.params.id);
+      const updated = await pool.query('UPDATE sandbox_payments SET needs_review=false,attempts=0,next_attempt_at=now() WHERE booking_id=$1 RETURNING booking_id', [id]);
+      if (!updated.rowCount) throw new HttpError(404, 'Payment not found.');
+      res.json(await reconcile(id));
+    }));
     app.post('/api/bookings/:id/checkout', route(async (req, res) => {
       const currentUser = user(res), id = z.uuid().parse(req.params.id); provider();
       const client = await pool.connect();
       try {
         // Persist intent before contacting Stripe, including when an API response is lost.
         await client.query('BEGIN');
-        const owned = await client.query("SELECT * FROM bookings WHERE id=$1 AND user_id=$2 AND demo AND status='confirmed' AND lower(stay)>CURRENT_DATE FOR UPDATE", [id, currentUser.id]);
+        const owned = await client.query("SELECT * FROM bookings WHERE id=$1 AND user_id=$2 AND demo AND status IN ('confirmed','pending_payment') AND lower(stay)>CURRENT_DATE FOR UPDATE", [id, currentUser.id]);
         if (!owned.rowCount) throw new HttpError(404, 'Eligible demo reservation not found.');
         if (owned.rows[0].total_cents > 99999999) throw new HttpError(400, 'Reservation exceeds the sandbox checkout limit.');
         await client.query('INSERT INTO sandbox_payments(booking_id) VALUES($1) ON CONFLICT DO NOTHING', [id]);
+        const intent = (await client.query('SELECT * FROM sandbox_payments WHERE booking_id=$1', [id])).rows[0];
+        if (owned.rows[0].status === 'pending_payment' && !intent.session_started_at && new Date(owned.rows[0].hold_expires_at).getTime() <= Date.now()) {
+          await finish(client, owned.rows[0], 'expired');
+          await client.query("UPDATE sandbox_payments SET status='expired' WHERE booking_id=$1", [id]);
+          await client.query('COMMIT'); throw new HttpError(409, 'Room hold expired. Please check availability again.');
+        }
+        if (!intent.session_started_at) {
+          await client.query("UPDATE sandbox_payments SET session_started_at=now(),session_expires_at=CASE WHEN $2 THEN floor(extract(epoch from now()+interval '35 minutes'))::bigint ELSE NULL END WHERE booking_id=$1", [id,owned.rows[0].payment_required]);
+          if (owned.rows[0].payment_required) await client.query('UPDATE bookings SET hold_expires_at=to_timestamp(p.session_expires_at) FROM sandbox_payments p WHERE bookings.id=$1 AND p.booking_id=bookings.id', [id]);
+        }
         await client.query('COMMIT');
         await client.query('BEGIN');
         const booking = (await client.query('SELECT * FROM bookings WHERE id=$1 FOR UPDATE', [id])).rows[0];
-        if (booking.status !== 'confirmed') throw new HttpError(409, 'Reservation has been cancelled.');
+        if (!['confirmed','pending_payment'].includes(booking.status)) throw new HttpError(409, 'Reservation is no longer payable.');
         const payment = (await client.query('SELECT * FROM sandbox_payments WHERE booking_id=$1', [id])).rows[0];
         const checkout = await session(client, booking, payment);
-        const status = await sync(client, booking, checkout, false);
+        const status = await settle(client, booking, checkout);
         await client.query('COMMIT');
         res.json({ status, url: status === 'pending' && checkout.status === 'open' ? checkoutUrl(checkout.url) : null });
       } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }
     }));
   }
-  return { cancel, webhook, routes };
+  return { webhook, routes, required, reconcile, reconcileBatch };
 }
 export type Payments = ReturnType<typeof payments>;

@@ -10,6 +10,7 @@ import { registerBookings, staySchema, validStay } from './bookings.js';
 import { registerManagement } from './management.js';
 import { registerHotelProfiles } from './hotel-profile.js';
 import { registerTravelSearch } from './travel-search.js';
+import { registerAnchorSearch } from './anchor-search.js';
 import { hotelSearchFilter } from './hotel-search.js';
 import { errors, route } from './http.js';
 import { configuredSearch, type ElasticSearch, SEARCH_LIMIT } from './elastic-search.js';
@@ -23,7 +24,8 @@ export function createApp(mongo: MongoClient, pool: Pool, mailer?: AccountMailer
   payment.routes(app);
   registerManagement(app, pool, mongo);
   registerHotelProfiles(app, mongo, pool);
-  registerTravelSearch(app, mongo);
+  registerTravelSearch(app, mongo, pool);
+  registerAnchorSearch(app);
   app.get('/api/health/ready', route(async (_req, res) => {
     await mongo.db('geobook').command({ ping: 1 }); await pool.query('SELECT 1');
     res.json({ ok: true, hotels: await mongo.db('geobook').collection('hotels').countDocuments() });
@@ -40,7 +42,7 @@ export function createApp(mongo: MongoClient, pool: Pool, mailer?: AccountMailer
     if (data.checkIn || data.checkOut) {
       const stay = staySchema.parse(data); validStay(stay);
       const ids = (await pool.query(`SELECT DISTINCT r.hotel_id FROM rooms r JOIN properties p ON p.hotel_id=r.hotel_id WHERE r.active AND p.published AND NOT p.suspended AND r.capacity >= $3
-        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.room_id=r.id::text AND b.status='confirmed' AND b.stay && daterange($1,$2,'[)'))
+        AND NOT EXISTS(SELECT 1 FROM bookings b WHERE b.room_id=r.id::text AND b.status IN ('confirmed','pending_payment','cancel_pending') AND b.stay && daterange($1,$2,'[)'))
         AND NOT EXISTS(SELECT 1 FROM room_blocks k WHERE k.room_id=r.id AND k.stay && daterange($1,$2,'[)'))`, [stay.checkIn, stay.checkOut, stay.guests])).rows.map(r => r.hotel_id);
       conditions.push({ _id: { $in: ids } });
     }

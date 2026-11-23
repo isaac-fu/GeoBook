@@ -149,7 +149,19 @@ Implementation references: [search-as-you-type mappings](https://www.elastic.co/
 
 ## Travel UI
 
-Open **Explore travel times** on a hotel profile. The map supports anchor selection, coordinates, budgets, walking/cycling/driving modes, any/all matching, distance/time ranking, and nested shaded isochrone polygons with minute labels. Layer toggles do not request new routes. Changing criteria clears stale results. Enable unpriced hotels to include OSM listings. Live estimates require Mapbox and are never fabricated.
+Open **Explore travel times** on a hotel profile. The map supports place/address search, anchor selection, coordinates, dates, guest counts, room-price budgets, walking/cycling/driving modes, any/all matching, distance/time ranking, and nested shaded isochrone polygons with minute labels. The teal hotel pin stays fixed; the orange travel anchor moves when you select a place, click the map, or edit coordinates. Layer toggles do not request new routes. Changing criteria clears stale results. Live estimates require Mapbox and are never fabricated.
+
+**Availability-aware search:** “Only hotels with available rooms” is enabled by default. Select check-in/check-out, the number of guests sharing one room, and a maximum nightly room price in USD. The API excludes overlapping confirmed bookings, room blocks, inactive rooms, unpublished/suspended properties, and insufficient capacity using PostgreSQL before requesting matrices. It selects the cheapest eligible rate plan per hotel within the budget, respecting minimum-stay requirements. The displayed nightly rate and total come from available rooms, not the potentially stale catalog starting price. It checks availability again after routing and the booking transaction checks it again when confirming; travel results do not hold rooms.
+
+Each result shows eligible room count, nightly price, whole-stay total, and travel estimates. **View hotel & choose a room** carries the dates, guests, and nightly budget into the hotel profile. Editing a profile's dates before entering travel search also preserves those selections. The profile still requires an availability check and an explicit room/rate selection before booking.
+
+Turn off the availability checkbox to use **discovery mode**, which can include imported OSM properties without connected room inventory. Dates/guest count are not applied in this mode; the unknown-rate checkbox becomes available. There are currently only a few bookable fictional properties unless you create more inventory through the hotel portal, so an availability search can legitimately return no hotels.
+
+**Location search:** Enter an address, attraction, or venue (include a city for ambiguous names), click **Search places**, then choose one of the matches. This uses the [Mapbox Search Box forward endpoint](https://docs.mapbox.com/api/search/search-box/) through `POST /api/locations/search`; unlike Geocoding v6, it includes points of interest. It uses the existing server-side `MAPBOX_TOKEN`, returns up to five results, biases results near the current anchor, and displays provider attribution. Results and selected-place metadata remain in component memory, are returned with `Cache-Control: no-store`, and are not saved to MongoDB or browser storage. Only stay preferences are saved for profile navigation. Searches are explicit submissions rather than per-keystroke paid requests. Requests have a 10-second provider timeout, validation, a per-process limit of four active requests, and 20 requests per observed IP per minute; a production proxy/multi-instance deployment needs an appropriately configured shared limiter. Provider errors never expose the token.
+
+Missing credentials, no matches, and provider failures have explicit messages; manual map/coordinate selection remains available. Routing still requires Mapbox credentials. Place coverage follows the provider's supported geographies. No live Mapbox search/routing calls are made by the automated tests.
+
+After building, test database-level availability with `node --env-file=.env services/api/test/travel-availability-integration.cjs`. It requires a development PostgreSQL database, creates an isolated schema, tests overlap/blocks/capacity/visibility/price filters plus adjacent dates and cancellation, and removes its own test schema.
 
 ## Travel search (implemented API slice)
 
@@ -177,7 +189,7 @@ The API returns GeoJSON contours per mode, each hotel's duration in seconds and 
 
 Outbound searches prefilter MongoDB hotel GeoJSON points with the outer contour using a 2dsphere index, then calculate matrix estimates in batches of 24 hotels plus the anchor. Contours are approximate: this mode ranks the candidates admitted by those polygons. Inbound searches do not use outbound contours to exclude hotels, because route direction matters; returned contours are explicitly labeled outbound context. Matrix results enforce the final budgets.
 
-This first slice limits searches to 120 candidates and two concurrent requests per API process. Larger searches return 422 rather than silently ranking an arbitrary subset. Production work includes shared rate limits, a provider-policy-compliant cache, stronger candidate discovery for inbound searches, availability filters, and availability integration. Public transit, combined transport legs, departure-time traffic, and multiple destinations are future provider/UI work. No live routing data is mocked as real estimates.
+This first slice limits searches to 120 candidates and two concurrent requests per API process. Larger searches return 422 rather than silently ranking an arbitrary subset. Optional `checkIn`, `checkOut`, and `guests` apply live availability before the candidate limit; both dates are required together, stays may not start in the past, and the maximum stay is 90 nights. Responses include `meta.availabilityApplied`, `meta.stay`, `meta.checkedAt`, and an `availability` quote per ranked hotel when dates are supplied. Production work includes shared rate limits, a provider-policy-compliant cache, and stronger candidate discovery for inbound searches. Public transit, combined transport legs, departure-time traffic, and multiple destinations are future provider/UI work. No live routing data is mocked as real estimates.
 
 Hotel documents require `priceFrom` and `location: { type: "Point", coordinates: [longitude, latitude] }`. Set MAPBOX_TOKEN in the environment (Compose passes it through); credentials stay on the server. Run `npm install`, `npm --workspace services/api run build`, and `npm --workspace services/api test`.
 
@@ -262,7 +274,7 @@ Availability returns eligible `rates` for each room, with `nightlyCents` and `to
 
 Stripe sandbox checkout, verification/recovery email, and supplemental room rate plans are implemented. Further extensions: payment-required inventory holds, durable payment/email reconciliation, shared rate limits, pooled room-type inventory, seasonal pricing, and different cancellation policies.
 1. Search facets and natural-language intent parsing (Elasticsearch autocomplete, typo tolerance, and relevance ranking are implemented).
-2. Availability-aware travel search, larger candidate discovery, caching, and supported transit/combined-mode routing.
+2. Larger travel-search candidate discovery, caching, and supported transit/combined-mode routing (availability-aware travel search and anchor place search are implemented).
 
 Current travel modes are evaluated separately; they are not combined walking-plus-transit journeys.
 

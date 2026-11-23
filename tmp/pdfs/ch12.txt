@@ -1,0 +1,637 @@
+
+--- PAGE 1 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Chapter 12:  I/O Systems
+
+--- PAGE 2 ---
+12.2 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Chapter 12:  I/O Systems
+Overview
+I/O Hardware
+Application I/O Interface
+Kernel I/O Subsystem
+Transforming I/O Requests to Hardware Operations
+STREAMS
+Performance
+
+--- PAGE 3 ---
+12.3 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Objectives
+Explore the structure of an operating system’s I/O subsystem
+Discuss the principles of I/O hardware and its complexity
+Provide details of the performance aspects of I/O hardware 
+and software
+
+--- PAGE 4 ---
+12.4 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Overview
+I/O management is a major component of operating system 
+design and operation
+Important aspect of computer operation
+I/O devices vary greatly
+Various methods to control them
+Performance management 
+New types of devices frequent
+Ports, busses, device controllers connect to various devices
+Device drivers encapsulate device details
+Present uniform device-access interface to I/O subsystem
+
+--- PAGE 5 ---
+12.5 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+I/O Hardware
+Incredible variety of I/O devices
+Storage
+Transmission
+Human-interface
+Common concepts –signals from I/O devices interface with computer
+Port –connection point for device
+Bus-daisy chainor shared direct access
+4PCIbus common in PCs and servers, PCI Express (PCIe) 
+4expansionbusconnects relatively slow devices
+Controller(host adapter) –electronics that operate port, bus, device
+4Sometimes integrated
+4Sometimes separate circuit board (host adapter)
+4Contains processor, microcode, private memory, bus controller, etc
+–Some talk to per-device controller with bus controller, microcode, 
+memory, etc
+
+--- PAGE 6 ---
+12.6 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+A Typical PC Bus Structure
+
+
+--- PAGE 7 ---
+12.7 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+I/O Hardware (Cont.)
+I/O instructions control devices
+Devices usually have registers where device driver places 
+commands, addresses, and data to write, or read data from 
+registers after command execution
+Data-in register, data-out register, status register, control 
+register
+Typically 1-4 bytes, or FIFO buffer
+Devices have addresses, used by 
+Direct I/O instructions
+Memory-mapped I/O
+4Device data and command registers mapped to 
+processor address space
+4Especially for large address spaces (graphics)
+
+--- PAGE 8 ---
+12.8 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Device I/O Port Locations on PCs (partial)
+
+
+--- PAGE 9 ---
+12.9 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Polling
+For each byte of I/O
+1.Read busy bit from status register until 0
+2.Host sets read or write bit and if write copies data into data-out 
+register
+3.Host sets command-ready bit
+4.Controller sets busy bit, executes transfer
+5.Controller clears busy bit, error bit, command-ready bit when 
+transfer done
+Step 1 is busy-waitcycle to wait for I/O from device
+Reasonable if device is fast
+But inefficient if device slow
+CPU switches to other tasks?
+4But if miss a cycle data overwritten / lost
+
+--- PAGE 10 ---
+12.10 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Interrupts
+Polling can happen in 3 instruction cycles
+Read status, logical-and to extract status bit, branch if not zero
+How to be more efficient if non-zero infrequently?
+CPU Interrupt-request linetriggered by I/O device
+Checked by processor after each instruction
+Interrupt handlerreceives interrupts
+Maskableto ignore or delay some interrupts
+Interrupt vector to dispatch interrupt to correct handler
+Context switch at start and end
+Based on priority
+Some nonmaskable
+Interrupt chaining if more than one device at same interrupt 
+number
+
+--- PAGE 11 ---
+12.11 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Interrupt-Driven I/O Cycle
+
+
+--- PAGE 12 ---
+12.12 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Intel Pentium Processor Event-Vector Table
+
+
+--- PAGE 13 ---
+12.13 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Interrupts (Cont.)
+Interrupt mechanism also used for exceptions
+Terminate process, crash system due to hardware error
+Page fault executes when memory access error
+System call executes via trapto trigger kernel to execute 
+request
+Multi-CPU systems can process interrupts concurrently
+If operating system designed to handle it
+Used for time-sensitive processing, frequent, must be fast
+
+--- PAGE 14 ---
+12.14 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Direct Memory Access
+Used to avoid programmed I/O(one byte at a time) for large data 
+movement 
+Requires DMAcontroller
+Bypasses CPU to transfer data directly between I/O device and 
+memory 
+OS writes DMA command block into memory 
+Source and destination addresses
+Read or write mode
+Count of bytes
+Writes location of command block to DMA controller
+Bus mastering of DMA controller –grabs bus from CPU
+4Cycle stealing from CPU but still much more efficient
+When done, interrupts to signal completion
+Version that is aware of virtual addresses can be even more efficient -
+DVMA
+
+--- PAGE 15 ---
+12.15 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Six Step Process to Perform DMA Transfer
+IDE disk
+controller
+xDMA/bus/
+interrupt
+controller
+buffer
+x
+memoryCPU memory bus
+PCI bus
+cache
+CPU
+5. DMA controller
+   transfers bytes to 
+   buffer X, increasing 
+   memory address 
+   and decreasing C
+   until C /H11005 0
+ 
+1. device driver is told
+    to transfer disk data
+    to buffer at address X  
+2. device driver tells
+    disk controller to
+    transfer C bytes
+    from disk to buffer
+    at address X
+6. when C /H11005 0, DMA
+    interrupts CPU to signal
+    transfer completion
+3. disk controller initiates
+    DMA transfer
+4. disk controller sends
+    each byte to DMA
+    controllerdisk
+disk
+disk
+disk
+
+--- PAGE 16 ---
+12.16 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Application I/O Interface
+I/O system calls encapsulate device behaviors in generic classes
+Device-driver layer hides differences among I/O controllers from kernel
+New devices talking already-implemented protocols need no extra 
+work
+Each OS has its own I/O subsystem structures and device driver 
+frameworks
+Devices vary in many dimensions
+Character-streamorblock
+Sequentialor random-access
+Synchronous orasynchronous (or both)
+Sharableordedicated
+Speed of operation
+read-write, read only, orwrite only
+
+--- PAGE 17 ---
+12.17 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+A Kernel I/O Structure
+
+
+--- PAGE 18 ---
+12.18 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Characteristics of I/O Devices
+
+
+--- PAGE 19 ---
+12.19 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Characteristics of I/O Devices (Cont.)
+Subtleties of devices handled by device drivers
+Broadly I/O devices can be grouped by the OS into
+Block I/O
+Character I/O (Stream)
+Memory-mapped file access
+Network sockets
+For direct manipulation of I/O device specific characteristics, 
+usually an escape / back door
+Unix ioctl()call to send arbitrary bits to a device control 
+register and data to device data register
+
+--- PAGE 20 ---
+12.20 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Block and Character Devices
+Block devices include disk drives
+Commands include read, write, seek 
+Raw I/O,direct I/O,or file-system access
+Memory-mapped file access possible
+4File mapped to virtual memory and clusters brought via 
+demand paging
+DMA
+Character devices include keyboards, mice, serial ports
+Commands include get(), put()
+Libraries layered on top allow line editing
+
+--- PAGE 21 ---
+12.21 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Network Devices
+Varying enough from block and character to have own 
+interface
+Linux, Unix, Windows and many others include socket 
+interface
+Separates network protocol from network operation
+Includes select()functionality
+Approaches vary widely (pipes, FIFOs, streams, queues, 
+mailboxes)
+
+--- PAGE 22 ---
+12.22 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Clocks and Timers
+Provide current time, elapsed time, timer
+Normal resolution about 1/60 second
+Some systems provide higher-resolution timers
+Programmable interval timerused for timings, periodic 
+interrupts
+ioctl()(on UNIX) covers odd aspects of I/O such as 
+clocks and timers
+
+--- PAGE 23 ---
+12.23 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Nonblocking and Asynchronous I/O
+Blocking-process suspended until I/O completed
+Easy to use and understand
+Insufficient for some needs
+Nonblocking-I/O call returns as much as available
+User interface, data copy (buffered I/O)
+Implemented via multi-threading
+Returns quickly with count of bytes read or written
+select() to find if data ready then read()or write()
+to transfer
+Asynchronous-process runs while I/O executes
+Difficult to use
+I/O subsystem signals process when I/O completed
+
+--- PAGE 24 ---
+12.24 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Two I/O Methods
+Synchronous Asynchronous
+
+
+--- PAGE 25 ---
+12.25 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Vectored I/O
+Vectored I/O allows one system call to perform multiple I/O 
+operations
+For example, Unix readve() accepts a vector of multiple 
+buffers to read into or write from
+This scatter-gather method better than multiple individual I/O 
+calls
+Decreases context switching and system call overhead
+Some versions provide atomicity
+4Avoid for example worry about multiple threads 
+changing data as reads / writes occurring 
+
+--- PAGE 26 ---
+12.26 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Kernel I/O Subsystem
+Scheduling
+Some I/O request ordering via per-device queue
+Some OSs try fairness
+Some implement Quality Of Service (i.e. IPQOS)
+Buffering-store data in memory while transferring between devices
+To cope with device speed mismatch
+To cope with device transfer size mismatch
+To maintain “copy semantics”
+Double buffering –two copies of the data
+4Kernel and user
+4Varying sizes
+4Full  / being processed and not-full / being used
+4Copy-on-write can be used for efficiency in some cases
+
+--- PAGE 27 ---
+12.27 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Device-status Table
+
+
+--- PAGE 28 ---
+12.28 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Sun Enterprise 6000 Device-Transfer Rates
+0.1 100.001 10E6000001000110000.0
+modem
+mouse
+keyboard
+hard disk
+FireWire
+SCSI bus
+Gigabit Ethernet
+Serial ATA (SATA-300)
+Infiniband (QDR 12X)
+PCI Express 2.0 (32)
+HyperTransport (32-pair)
+system bus
+
+--- PAGE 29 ---
+12.29 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Kernel I/O Subsystem
+Caching-faster device holding copy of data
+Always just a copy
+Key to performance
+Sometimes combined with buffering
+Spooling-hold output for a device
+If device can serve only one request at a time 
+i.e., Printing
+Device reservation-provides exclusive access to a device
+System calls for allocation and de-allocation
+Watch out for deadlock
+
+--- PAGE 30 ---
+12.30 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Error Handling
+OS can recover from disk read, device unavailable, transient 
+write failures
+Retry a read or write, for example
+Some systems more advanced –Solaris FMA, AIX 
+4Track error frequencies, stop using device with 
+increasing frequency of retry-able errors
+Most return an error number or code when I/O request fails 
+System error logs hold problem reports
+
+--- PAGE 31 ---
+12.31 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+I/O Protection
+User process may accidentally or purposefully attempt to 
+disrupt normal operation via illegal I/O instructions
+All I/O instructions defined to be privileged
+I/O must be performed via system calls
+4Memory-mapped and I/O port memory locations must 
+be protected too
+
+--- PAGE 32 ---
+12.32 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Use of a System Call to Perform I/O
+kernel
+2
+perform I/O
+case n
+system call n
+read
+3
+return
+to user
+1
+trap to
+monitor
+user
+program
+• 
+• 
+•
+• 
+• 
+•
+• 
+• 
+•
+• 
+• 
+•
+
+--- PAGE 33 ---
+12.33 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Kernel Data Structures
+Kernel keeps state info for I/O components, including open file 
+tables, network connections, character device state
+Many, many complex data structures to track buffers, memory 
+allocation, “dirty”blocks
+Some use object-oriented methods and message passing to 
+implement I/O
+Windows uses message passing
+4Message with I/O information passed from user mode 
+into kernel
+4Message modified as it flows through to device driver 
+and back to process
+4Pros / cons?
+
+--- PAGE 34 ---
+12.34 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+UNIX I/O Kernel Structure
+active-inode 
+table
+network-
+information
+table
+per-process
+open-file table
+user-process memory
+system-wide open-file table
+kernel memory
+•
+•
+•
+•
+•
+•
+file-system record
+inode pointer
+pointer to read and write functions
+pointer to select function
+pointer to ioctl function
+pointer to close function
+networking (socket) record
+pointer to network info
+pointer to read and write functions
+pointer to select function
+pointer to ioctl function
+pointer to close function
+file descriptor
+
+--- PAGE 35 ---
+12.35 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Power Management
+Not strictly domain of I/O, but much is I/O related
+Computers and devices use electricity, generate heat, frequently 
+require cooling
+OSes can help manage and improve use
+Cloud computing environments move virtual machines 
+between servers
+4Can end up evacuating whole systems and shutting them 
+down
+Mobile computing has power management as first class OS 
+aspect
+
+--- PAGE 36 ---
+12.36 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Power Management (Cont.)
+For example, Android implements
+Component-level power management
+4Understands relationship between components
+4Build device tree representing physical device topology
+4System bus -> I/O subsystem -> {flash, USB storage}
+4Device driver tracks state of device, whether in use
+4Unused component –turn it off
+4All devices in tree branch unused –turn off branch
+Wake locks –like other locks but prevent sleep of device when lock 
+is held
+Power collapse –put a device into very deep sleep
+4Marginal power use
+4Only awake enough to respond to external stimuli (button 
+press, incoming call)
+
+--- PAGE 37 ---
+12.37 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+I/O Requests to Hardware Operations
+Consider reading a file from disk for a process:
+Determine device holding file 
+Translate name to device representation
+Physically read data from disk into buffer
+Make data available to requesting process
+Return control to process
+
+--- PAGE 38 ---
+12.38 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Life Cycle of An I/O Request
+
+
+--- PAGE 39 ---
+12.39 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+STREAMS
+STREAM–a full-duplex communication channel between a 
+user-level process and a device in Unix System V and beyond
+A STREAM consists of:
+STREAM head interfaces with the user process
+driver end interfaces with the device
+zero or more STREAM modules between them
+Each module contains a readqueueand a write queue
+Message passing is used to communicate between queues
+Flow control option to indicate available or busy
+Asynchronous internally, synchronous where user process 
+communicates with stream head
+
+--- PAGE 40 ---
+12.40 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+The STREAMSStructure
+
+
+--- PAGE 41 ---
+12.41 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Performance
+I/O a major factor in system performance:
+Demands CPU to execute device driver, kernel I/O 
+code
+Context switches due to interrupts
+Data copying
+Network traffic especially stressful
+
+--- PAGE 42 ---
+12.42 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Intercomputer Communications
+network
+kerneluserprocess
+kernel
+device
+driver
+interrupt
+handled
+device
+driver
+network
+adapter
+interrupt
+generated
+interrupt
+handled
+interrupt
+generated
+system call
+completes
+sending system
+state
+save
+state
+save
+state
+save
+context
+switch
+context
+switch
+hard-
+ware
+hard-
+ware
+receiving system
+character
+typed
+context
+switch
+context
+switch
+context
+switch
+context
+switch
+kernelnetworkdaemon
+network
+subdaemonkernel
+device
+driver
+interrupt
+generated
+network
+adapter
+network
+packet
+received
+
+--- PAGE 43 ---
+12.43 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Improving Performance
+Reduce number of context switches
+Reduce data copying
+Reduce interrupts by using large transfers, smart controllers, 
+polling
+Use DMA
+Use smarter hardware devices
+Balance CPU, memory, bus, and I/O performance for highest 
+throughput
+Move user-mode processes / daemons to kernel threads
+
+--- PAGE 44 ---
+12.44 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Device-Functionality Progression
+application code
+kernel code
+device-driver code
+device-controller code (hardware)
+device code (hardware)
+new algorithm
+increased flexibility
+increased abstraction
+increased development cost
+increased efficiency
+increased time (generations)
+
+--- PAGE 45 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+End of Chapter 12

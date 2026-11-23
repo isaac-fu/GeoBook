@@ -125,6 +125,7 @@ services:
       MAPBOX_TOKEN: ${MAPBOX_TOKEN:-}
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
       STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PAYMENT_REQUIRED: ${PAYMENT_REQUIRED:-true}
       MONGO_URL: mongodb://mongo:27017/geobook
       DATABASE_URL: postgres://geobook:geobook@postgres:5432/geobook
       KAFKA_BROKERS: kafka:29092
@@ -141,6 +142,20 @@ services:
       timeout: 8s
       retries: 20
       start_period: 20s
+  payment-reconciler:
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
+    command: ["node", "dist/payment-reconciler.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://geobook:geobook@postgres:5432/geobook
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-http://localhost:8080/}
+    restart: on-failure
   worker:
     build:
       context: ..

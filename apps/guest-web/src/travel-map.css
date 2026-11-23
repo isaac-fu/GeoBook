@@ -9,3 +9,11 @@
 .map-marker-legend span{display:inline-flex;align-items:center;gap:7px}
 .map-marker-legend i{font-style:normal;font-size:22px;line-height:1}
 .hotel-key{color:#007c74}.anchor-key{color:#b54816}
+.anchor-search .explore-button{margin-top:10px}
+.anchor-results{list-style:none;padding:0;margin:12px 0}
+.anchor-results button{width:100%;text-align:left;border:1px solid #d5e0d7;border-radius:8px;padding:10px;background:white;color:inherit;margin:3px 0;cursor:pointer}
+.anchor-results button:hover{background:#e5efea}
+.anchor-results span{display:block;font-size:12px;margin-top:4px}
+.anchor-label{overflow-wrap:anywhere;font-size:13px;line-height:1.5}
+.anchor-search small{display:block;font-size:10px;overflow-wrap:anywhere}
+.travel-book-link{display:inline-block;margin-top:12px}

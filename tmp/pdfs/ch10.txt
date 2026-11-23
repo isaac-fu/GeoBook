@@ -1,0 +1,1100 @@
+
+--- PAGE 1 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Chapter 10:  Virtual Memory
+
+--- PAGE 2 ---
+10.2 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Chapter 10:  Virtual Memory
+Background
+Demand Paging
+Copy-on-Write
+Page Replacement
+Allocation of Frames 
+Thrashing
+Memory-Mapped Files
+Allocating Kernel Memory
+Other Considerations
+Operating-System Examples
+
+--- PAGE 3 ---
+10.3 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Objectives
+To describe the benefits of a virtual memory system
+To explain the concepts of demand paging, page-replacement 
+algorithms, and allocation of page frames
+To discuss the principle of the working-set model
+To examine the relationship between shared memory and 
+memory-mapped files
+To explore how kernel memory is managed
+
+--- PAGE 4 ---
+10.4 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Background
+Code needs to be in memory to execute, but entire program rarely 
+used
+Error code, unusual routines, large data structures
+Entire program code not needed at same time
+Consider ability to execute partially-loaded program
+Program no longer constrained by limits of physical memory
+Each program takes less memory while running -> more 
+programs run at the same time
+4Increased CPU utilization and throughput with no increase 
+in response time or turnaround time
+Less I/O needed to load or swap programs into memory -> 
+each user program runs faster
+
+--- PAGE 5 ---
+10.5 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Background (Cont.)
+Virtual memory–separation of user logical memory from 
+physical memory
+Only part of the program needs to be in memory for execution
+Logical address space can therefore be much larger than physical 
+address space
+Allows address spaces to be shared by several processes
+Allows for more efficient process creation
+More programs running concurrently
+Less I/O needed to load or swap processes
+
+--- PAGE 6 ---
+10.6 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Background (Cont.)
+Virtual address space–logical view of how process is 
+stored in memory
+Usually start at address 0, contiguous addresses until end of 
+space
+Meanwhile, physical memory organized in page frames
+MMU must map logical to physical
+Virtual memory can be implemented via:
+Demand paging 
+Demand segmentation
+
+--- PAGE 7 ---
+10.7 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Virtual Memory That is Larger Than Physical Memory
+
+
+--- PAGE 8 ---
+10.8 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Virtual-address Space
+ Usually design logical address space for 
+stack to start at Max logical address and 
+grow “down” while heap grows “up”
+ Maximizes address space use
+ Unused address space between 
+the two is hole
+4No physical memory needed 
+until heap or stack grows to a 
+given new page
+ Enables sparse address spaces with 
+holes left for growth, dynamically linked 
+libraries, etc
+ System libraries shared via mapping into 
+virtual address space
+ Shared memory by mapping pages read-
+write into virtual address space
+ Pages can be shared during fork(), 
+speeding process creation
+ 
+
+--- PAGE 9 ---
+10.9 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Shared Library Using Virtual Memory
+
+
+--- PAGE 10 ---
+10.10 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Demand Paging
+Could bring entire process into memory 
+at load time
+Or bring a page into memory only when 
+it is needed
+Less I/O needed, no unnecessary 
+I/O
+Less memory needed 
+Faster response
+More users
+Similar to paging system with swapping 
+(diagram on right)
+Page is needed Þreference to it
+invalid reference Þabort
+not-in-memory Þbring to memory
+Lazy swapper–never swaps a page 
+into memory unless page will be needed
+Swapper that deals with pages is a 
+pager
+
+
+--- PAGE 11 ---
+10.11 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Basic Concepts
+With swapping, pager guesses which pages will be used before 
+swapping out again
+Instead, pager brings in only those pages into memory
+How to determine that set of pages?
+Need new MMU functionality to implement demand paging
+If pages needed are already memory resident
+No difference from non demand-paging
+If page needed and not memory resident
+Need to detect and load the page into memory from storage
+4Without changing program behavior
+4Without programmer needing to change code
+
+--- PAGE 12 ---
+10.12 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Valid-Invalid Bit
+With each page table entry a valid–invalid bit is associated
+(vÞin-memory –memory resident,iÞnot-in-memory)
+Initially valid–invalid bit is set toi on all entries
+Example of a page table snapshot:
+During MMU address translation, if valid–invalid bit in page table 
+entry isiÞpage fault
+
+
+--- PAGE 13 ---
+10.13 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page Table When Some Pages Are Not in Main Memory
+
+
+--- PAGE 14 ---
+10.14 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page Fault
+If there is a reference to a page, first reference to that page will 
+trap to operating system:
+page fault
+1.Operating system looks at another table to decide:
+Invalid reference Þabort
+Just not in memory
+2.Find free frame
+3.Swap page into frame via scheduled disk operation
+4.Reset tables to indicate page now in memory
+Set validation bit = v
+5.Restart the instruction that caused the page fault
+
+--- PAGE 15 ---
+10.15 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Steps in Handling a Page Fault
+
+
+--- PAGE 16 ---
+10.16 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Aspects of Demand Paging
+Extreme case –start process with nopages in memory
+OS sets instruction pointer to first instruction of process, non-
+memory-resident -> page fault
+And for every other process pages on first access
+Pure demand paging
+Actually, a given instruction could access multiple pages -> multiple 
+page faults
+Consider fetch and decode of instruction which adds 2 numbers 
+from memory and stores result back to memory
+Pain decreased because of locality of reference
+Hardware support needed for demand paging
+Page table with valid / invalid bit
+Secondary memory (swap device with swap space)
+Instruction restart
+
+--- PAGE 17 ---
+10.17 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Instruction Restart
+Consider an instruction that could access several different locations
+block move
+auto increment/decrement location
+Restart the whole operation?
+4What if source and destination overlap?
+
+
+--- PAGE 18 ---
+10.18 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Performance of Demand Paging
+Stages in Demand Paging (worse case)
+1. Trap to the operating system
+2. Save the user registers and process state
+3. Determine that the interrupt was a page fault
+4. Check that the page reference was legal and determine the location of the page on the disk
+5. Issue a read from the disk to a free frame:
+1. Wait in a queue for this device until the read request is serviced
+2. Wait for the device seek and/or latency time
+3. Begin the transfer of the page to a free frame
+6. While waiting, allocate the CPU to some other user
+7. Receive an interrupt from the disk I/O subsystem (I/O completed)
+8. Save the registers and process state for the other user
+9. Determine that the interrupt was from the disk
+10.Correct the page table and other tables to show page is now in memory
+11.Wait for the CPU to be allocated to this process again
+12.Restore the user registers, process state, and new page table, and then resume the 
+interrupted instruction
+
+--- PAGE 19 ---
+10.19 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Performance of Demand Paging (Cont.)
+Three major activities
+Service the interrupt –careful coding means just several hundred 
+instructions needed
+Read the page –lots of time
+Restart the process –again just a small amount of time
+Page Fault Rate 0 £p£1
+if p= 0 no page faults 
+if p= 1, every reference is a fault
+Effective Access Time (EAT)
+EAT = (1 –p) x memory access
++ p(page fault overhead
++ swap page out
++ swap page in )
+
+--- PAGE 20 ---
+10.20 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Demand Paging Example
+Memory access time = 200 nanoseconds
+Average page-fault service time = 8 milliseconds
+EAT = (1 –p) x 200 + p (8 milliseconds) 
+= (1 –p  x 200 + p x 8,000,000 
+= 200 + p x 7,999,800
+If one access out of 1,000 causes a page fault, then
+EAT = 8.2 microseconds. 
+This is a slowdown by a factor of 40!!
+If want performance degradation < 10 percent
+220 > 200 + 7,999,800 x p
+20 > 7,999,800 x p
+p < .0000025
+< one page fault in every 400,000 memory accesses
+
+--- PAGE 21 ---
+10.21 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Demand Paging Optimizations
+Swap space I/O faster than file system I/O even if on the same device
+Swap allocated in larger chunks, less management needed than file 
+system
+Copy entire process image to swap space at process load time
+Then page in and out of swap space
+Used in older BSD Unix
+Demand page in from program binary on disk, but discard rather than paging 
+out when freeing frame
+Used in Solaris and current BSD
+Still need to write to swap space
+4Pages not associated with a file (like stack and heap) –anonymous
+memory
+4Pages modified in memory but not yet written back to the file system
+Mobile systems
+Typically don’t support swapping
+Instead, demand page from file system and reclaim read-only pages 
+(such as code)
+
+--- PAGE 22 ---
+10.22 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Copy-on-Write
+Copy-on-Write (COW) allows both parent and child processes to initially 
+sharethe same pages in memory
+If either process modifies a shared page, only then is the page copied
+COW allows more efficient process creation as only modified pages are 
+copied
+In general, free pages are allocated from a poolof zero-fill-on-demand 
+pages
+Pool should always have free frames for fast demand page execution
+4Don’t want to have to free a frame as well as other processing on 
+page fault
+Why zero-out a page before allocating it?
+vfork()variation on fork() system call has parent suspend and child 
+using copy-on-write address space of parent
+Designed to have child call exec()
+Very efficient
+
+--- PAGE 23 ---
+10.23 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Before Process 1 Modifies Page C
+
+
+--- PAGE 24 ---
+10.24 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+After Process 1 Modifies Page C
+
+
+--- PAGE 25 ---
+10.25 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+What Happens if There is no Free Frame?
+Used up by process pages
+Also in demand from the kernel, I/O buffers, etc
+How much to allocate to each?
+Page replacement –find some page in memory, but not really in 
+use, page it out
+Algorithm –terminate? swap out? replace the page?
+Performance –want an algorithm which will result in minimum 
+number of page faults
+Same page may be brought into memory several times
+
+--- PAGE 26 ---
+10.26 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page Replacement
+Prevent over-allocationof memory by modifying page-
+fault service routine to include page replacement
+Use modify (dirty)bit to reduce overhead of page 
+transfers –only modified pages are written to disk
+Page replacement completes separation between logical 
+memory and physical memory –large virtual memory can 
+be provided on a smaller physical memory
+
+--- PAGE 27 ---
+10.27 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Need For Page Replacement
+
+
+--- PAGE 28 ---
+10.28 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Basic Page Replacement
+1.Find the location of the desired page on disk
+2.Find a free frame:
+-If there is a free frame, use it
+-If there is no free frame, use a page replacement algorithm to 
+select a victimframe
+-Write victim frame to disk if dirty
+3.Bring  the desired page into the (newly) free frame; update the page 
+and frame tables
+4.Continue the process by restarting the instruction that caused the trap
+Note now potentially 2 page transfers for page fault –increasing EAT
+
+--- PAGE 29 ---
+10.29 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page Replacement
+
+
+--- PAGE 30 ---
+10.30 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page and Frame Replacement Algorithms
+Frame-allocation algorithm determines 
+How many frames to give each process
+Which frames to replace
+Page-replacement algorithm
+Want lowest page-fault rate on both first access and re-access
+Evaluate algorithm by running it on a particular string of memory 
+references (reference string) and computing the number of page 
+faults on that string
+String is just page numbers, not full addresses
+Repeated access to the same page does not cause a page fault
+Results depend on number of frames available
+In all our examples, the reference string of referenced page 
+numbers is 
+7,0,1,2,0,3,0,4,2,3,0,3,0,3,2,1,2,0,1,7,0,1
+
+--- PAGE 31 ---
+10.31 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Graph of Page Faults Versus The Number of Frames
+
+
+--- PAGE 32 ---
+10.32 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+First-In-First-Out (FIFO) Algorithm
+Reference string: 7,0,1,2,0,3,0,4,2,3,0,3,0,3,2,1,2,0,1,7,0,1
+3 frames (3 pages can be in memory at a time per process)
+Can vary by reference string: consider 1,2,3,4,1,2,5,1,2,3,4,5
+Adding more frames can cause more page faults!
+4Belady’s Anomaly
+How to track ages of pages? 
+Just use a FIFO queue
+15 page faults
+
+
+--- PAGE 33 ---
+10.33 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+FIFO Illustrating Belady’s Anomaly
+number of page faults
+16
+14
+12
+10
+8
+6
+4
+2
+123
+number of frames
+4567
+
+--- PAGE 34 ---
+10.34 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Optimal Algorithm
+Replace page that will not be used for longest period of time
+9 is optimal for the example
+How do you know this?
+Can’t read the future
+Used for measuring how well your algorithm performs
+
+
+--- PAGE 35 ---
+10.35 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Least Recently Used (LRU) Algorithm
+Use past knowledge rather than future
+Replace page that has not been used in the most amount of time
+Associate time of last use with each page
+12 faults –better than FIFO but worse than OPT
+Generally good algorithm and frequently used
+But how to implement?
+
+
+--- PAGE 36 ---
+10.36 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+LRU Algorithm (Cont.)
+Counter implementation
+Every page entry has a counter; every time page is referenced 
+through this entry, copy the clock into the counter
+When a page needs to be changed, look at the counters to find 
+smallest value
+4Search through table needed
+Stack implementation
+Keep a stack of page numbers in a double link form:
+Page referenced:
+4move it to the top
+4requires 6 pointers to be changed
+But each update more expensive
+No search for replacement
+LRU and OPT are cases of stack algorithms that don’t have 
+Belady’s Anomaly
+
+--- PAGE 37 ---
+10.37 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Use Of A Stack to Record Most Recent Page References
+2
+1
+0
+4
+7
+stack
+before
+a
+7
+2
+1
+4
+0
+stack
+after
+b
+reference string
+4707101212 2 7
+ab
+1
+
+--- PAGE 38 ---
+10.38 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+LRU Approximation Algorithms
+LRU needs special hardware and still slow
+Reference bit
+With each page associate a bit, initially = 0
+When page is referenced bit set to 1
+Replace any with reference bit = 0 (if one exists)
+4We do not know the order, however
+Second-chance algorithm
+Generally FIFO, plus hardware-provided reference bit
+Clockreplacement
+If page to be replaced has 
+4Reference bit = 0 -> replace it
+4reference bit = 1 then:
+–set reference bit 0, leave page in memory
+–replace next page, subject to same rules
+
+--- PAGE 39 ---
+10.39 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Second-Chance (clock) Page-Replacement Algorithm
+circular queue of pages
+(a)
+next
+victim
+0
+reference
+bits
+pages
+0
+1
+1
+0
+1
+1
+…
+…
+circular queue of pages
+(b)
+0
+reference
+bits
+pages
+0
+0
+0
+0
+1
+1
+…
+…
+
+--- PAGE 40 ---
+10.40 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Enhanced Second-Chance Algorithm
+Improve algorithm by using reference bit and modify bit (if 
+available) in concert
+Take ordered pair (reference, modify)
+1.(0, 0) neither recently used not modified –best page to replace
+2.(0, 1) not recently used but modified –not quite as good, must 
+write out before replacement
+3.(1, 0) recently used but clean –probably will be used again soon
+4.(1, 1) recently used and modified –probably will be used again 
+soon and need to write out before replacement
+When page replacement called for, use the clock scheme  but 
+use the four classes replace page in lowest non-empty class
+Might need to search circular queue several times
+
+--- PAGE 41 ---
+10.41 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Counting Algorithms
+Keep a counter of the number of references that have been made 
+to each page
+Not common
+Lease Frequently Used (LFU)Algorithm:  replaces page with 
+smallest count
+Most Frequently Used (MFU)Algorithm: based on the argument 
+that the page with the smallest count was probably just brought in 
+and has yet to be used
+
+--- PAGE 42 ---
+10.42 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page-Buffering Algorithms
+Keep a pool of free frames, always
+Then frame available when needed, not found at fault time
+Read page into free frame and select victim to evict and add 
+to free pool
+When convenient, evict victim
+Possibly, keep list of modified pages
+When backing store otherwise idle, write pages there and set 
+to non-dirty
+Possibly, keep free frame contents intact and note what is in them
+If referenced again before reused, no need to load contents 
+again from disk
+Generally useful to reduce penalty if wrong victim frame 
+selected  
+
+--- PAGE 43 ---
+10.43 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Applications and Page Replacement
+All of these algorithms have OS guessing about future page 
+access
+Some applications have better knowledge –i.e. databases
+Memory intensive applications can cause double buffering
+OS keeps copy of page in memory as I/O buffer
+Application keeps page in memory for its own work
+Operating system can given direct access to the disk, getting out 
+of the way of the applications
+Rawdiskmode
+Bypasses buffering, locking, etc
+
+--- PAGE 44 ---
+10.44 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Allocation of Frames
+Each process needs minimumnumber of frames
+Example:  IBM 370 –6 pages to handle SS MOVE instruction:
+instruction is 6 bytes, might span 2 pages
+2 pages to handle from
+2 pages to handle to
+Maximumof course is total frames in the system
+Two major allocation schemes
+fixed allocation
+priority allocation
+Many variations
+
+--- PAGE 45 ---
+10.45 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Fixed Allocation
+Equal allocation –For example, if there are 100 frames (after 
+allocating frames for the OS) and 5 processes, give each process 
+20 frames
+Keep some as free frame buffer pool
+Proportional allocation –Allocate according to the size of process
+Dynamic as degree of multiprogramming, process sizes 
+change
+mSspa
+m
+sS
+ps
+i
+ii
+i
+ii
+´==
+=
+å=
+=
+ for allocation 
+frames of number total 
+ process of size 
+m=64
+s1=10
+s2=127
+a1=10137×62≈4
+a2=127137×62≈57
+
+--- PAGE 46 ---
+10.46 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Priority Allocation
+Use a proportional allocation scheme using priorities rather 
+than size
+If process Pigenerates a page fault,
+select for replacement one of its frames
+select for replacement a frame from a process with lower 
+priority number
+
+--- PAGE 47 ---
+10.47 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Global vs. Local Allocation
+Global replacement–process selects a replacement frame 
+from the set of all frames; one process can take a frame from 
+another
+But then process execution time can vary greatly
+But greater throughput so more common
+Local replacement–each process selects from only its own 
+set of allocated frames
+More consistent per-process performance
+But possibly underutilized memory
+
+--- PAGE 48 ---
+10.48 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Non-Uniform Memory Access
+So far all memory accessed equally
+Many systems are NUMA–speed of access to memory varies
+Consider system boards containing CPUs and memory, 
+interconnected over a system bus
+Optimal performance comes from allocating memory “close to”
+the CPU on which the thread is scheduled
+And modifying the scheduler to schedule the thread on the 
+same system board when possible
+Solved by Solaris by creating lgroups 
+4Structure to track CPU / Memory low latency groups
+4Used my schedule and pager
+4When possible schedule all threads of a process and 
+allocate all memory for that process within the lgroup
+
+--- PAGE 49 ---
+10.49 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Thrashing
+If a process does not have “enough”pages, the page-fault rate is 
+very high
+Page fault to get page
+Replace existing frame
+But quickly need replaced frame back
+This leads to:
+4Low CPU utilization
+4Operating system thinking that it needs to increase the 
+degree of multiprogramming
+4Another process added to the system
+Thrashingºa process is busy swapping pages in and out
+
+--- PAGE 50 ---
+10.50 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Thrashing (Cont.)
+
+
+--- PAGE 51 ---
+10.51 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Demand Paging and Thrashing 
+Why does demand paging work?
+Locality model
+Process migrates from one locality to another
+Localities may overlap
+Why does thrashing occur?
+Ssize of locality > total memory size
+Limit effects by using local or priority page replacement
+
+--- PAGE 52 ---
+10.52 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Locality In A Memory-Reference Pattern
+18
+20
+22
+24
+26
+28
+30
+32
+34page numbers memory address
+execution time
+
+--- PAGE 53 ---
+10.53 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Working-Set Model
+Dºworking-set window ºa fixed number of page references 
+Example:  10,000 instructions
+WSSi(working set of Process Pi) =
+total number of pages referenced in the most recent D(varies in time)
+if Dtoo small will not encompass entire locality
+if Dtoo large will encompass several localities
+if D= ¥Þwill encompass entire program
+D= SWSSiºtotal demand frames 
+Approximation of locality
+if D> mÞThrashing
+Policy if D> m, then suspend or swap out one of the processes 
+
+
+--- PAGE 54 ---
+10.54 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Keeping Track of the Working Set
+Approximate with interval timer + a reference bit
+Example: D= 10,000
+Timer interrupts after every 5000 time units
+Keep in memory 2 bits for each page
+Whenever a timer interrupts copy and sets the values of all 
+reference bits to 0
+If one of the bits in memory = 1 Þpage in working set
+Why is this not completely accurate?
+Improvement = 10 bits and interrupt every 1000 time units
+
+--- PAGE 55 ---
+10.55 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Page-Fault Frequency
+More direct approach than WSS
+Establish “acceptable”page-fault frequency (PFF)rate 
+and use local replacement policy
+If actual rate too low, process loses frame
+If actual rate too high, process gains frame
+number of frames
+increase number
+of frames
+upper bound
+lower bound
+decrease number
+of frames
+page-fault rate
+
+--- PAGE 56 ---
+10.56 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Working Sets and Page Fault Rates
+ Direct relationship between working set of a process and its 
+page-fault rate
+ Working set changes over time
+ Peaks and valleys over time
+
+--- PAGE 57 ---
+10.57 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Memory-Mapped Files
+Memory-mapped file I/O allows file I/O to be treated as routine 
+memory access by mappinga disk block to a page in memory
+A file is initially read using demand paging
+A page-sized portion of the file is read from the file system into 
+a physical page
+Subsequent reads/writes to/from the file are treated as 
+ordinary memory accesses
+Simplifies and speeds file access by driving file I/O through 
+memory rather than read()andwrite()system calls
+Also allows several processes to map the same file allowing the 
+pages in memory to be shared
+But when does written data make it to disk?
+Periodically and / or at file close()time
+For example, when the pager scans for dirty pages
+
+--- PAGE 58 ---
+10.58 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Memory-Mapped File Technique for all I/O
+Some OSes  uses memory mapped files for standard I/O
+Process can explicitly request memory mapping a file via mmap()
+system call
+Now file mapped into process address space
+For standard I/O (open(), read(), write(), close()), mmap 
+anyway
+But map file into kernel address space
+Process still does read() and write()
+4Copies data to and from kernel space and user space
+Uses efficient memory management subsystem
+4Avoids needing separate subsystem
+COW can be used for read/write non-shared pages
+Memory mapped files can be  used for shared memory (although 
+again via separate system calls)
+
+--- PAGE 59 ---
+10.59 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Memory Mapped Files
+process A
+virtual memory
+1
+1
+123456
+2
+3
+3
+4
+5
+5
+4
+2
+6
+6
+1
+2
+3
+4
+5
+6
+process B
+virtual memory
+physical memory
+disk file
+
+--- PAGE 60 ---
+10.60 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Shared Memory via Memory-Mapped I/O
+process1
+memory-mapped
+file
+shared
+memory
+shared
+memory
+shared
+memory
+process2
+
+--- PAGE 61 ---
+10.61 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Shared Memory in Windows API
+First create a file mappingfor file to be mapped
+Then establish a view of the mapped file in process’s virtual 
+address space
+Consider producer / consumer
+Producer create shared-memory object using memory mapping 
+features
+Open file via CreateFile(), returning aHANDLE
+Create mapping via CreateFileMapping() creating a
+named shared-memory object
+Create view via MapViewOfFile()
+Sample code in Textbook
+
+--- PAGE 62 ---
+10.62 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Allocating Kernel Memory
+Treated differently from user memory
+Often allocated from a free-memory pool
+Kernel requests memory for structures of varying sizes
+Some kernel memory needs to be contiguous
+4I.e. for device I/O
+
+--- PAGE 63 ---
+10.63 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Buddy System
+Allocates memory from fixed-size segment consisting of physically-
+contiguous pages
+Memory allocated using power-of-2 allocator
+Satisfies requests in units sized as power of 2
+Request rounded up to next highest power of 2
+When smaller allocation needed than is available, current chunk 
+split into two buddies of next-lower power of 2
+4Continue until appropriate sized chunk available
+For example, assume 256KB chunk available, kernel requests 21KB
+Split into ALandARof 128KB each
+4One further divided into BLand BRof 64KB
+–One further into CLand CRof 32KB each –one used to 
+satisfy request
+Advantage –quickly coalesceunused chunks into larger chunk
+Disadvantage -fragmentation
+
+--- PAGE 64 ---
+10.64 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Buddy System Allocator
+physically contiguous pages 
+256 KB
+128 KB 
+AL
+64 KB 
+BR
+64 KB 
+BL
+32 KB 
+CL
+32 KB 
+CR
+128 KB 
+AR
+
+--- PAGE 65 ---
+10.65 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Slab Allocator
+Alternate strategy
+Slabis one or more physically contiguous pages
+Cacheconsists of one or more slabs
+Single cache for each unique kernel data structure
+Each cache filled with objects–instantiations of the data 
+structure
+When cache created, filled with objects marked as free
+When structures stored, objects marked as used
+If slab is full of used objects, next object allocated from empty 
+slab
+If no empty slabs, new slab allocated
+Benefits include no fragmentation, fast memory request 
+satisfaction
+
+--- PAGE 66 ---
+10.66 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Slab Allocation
+3-KB
+objects
+7-KB
+objects
+kernel objects caches slabs
+physically
+contiguous
+pages
+
+--- PAGE 67 ---
+10.67 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Slab Allocator in Linux
+For example process descriptor is of type struct task_struct
+Approx 1.7KB of memory
+New task -> allocate new struct from cache
+Will use existing free struct task_struct
+Slab can be in three possible states
+1.Full –all used
+2.Empty –all free
+3.Partial –mix of free and used
+Upon request, slab allocator
+1.Uses free struct in partial slab
+2.If none, takes one from empty slab
+3.If no empty slab, create new empty
+
+--- PAGE 68 ---
+10.68 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Slab Allocator in Linux (Cont.)
+Slab started in Solaris, now wide-spread for both kernel mode and 
+user memory in various OSes
+Linux  2.2 had SLAB, now has both SLOB and SLUB allocators
+SLOB for systems with limited memory
+4Simple List of Blocks –maintains 3 list objects for small, 
+medium, large objects
+SLUB is performance-optimized SLAB removes per-CPU 
+queues, metadata stored in page structure
+
+--- PAGE 69 ---
+10.69 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Other Considerations --Prepaging
+Prepaging 
+To reduce the large number of page faults that occurs at 
+process startup
+Prepage all or some of the pages a process will need, before 
+they are referenced
+But if prepaged pages are unused, I/O and memory was wasted
+Assume spages are prepaged and αof the pages is used
+4Is cost of s * αsave pages faults > or < than the cost of 
+prepaging
+s * (1-α) unnecessary pages?  
+4αnear zero Þprepaging loses
+
+--- PAGE 70 ---
+10.70 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Other Issues –Page Size
+Sometimes OS designers have a choice
+Especially if running on custom-built CPU
+Page size selection must take into consideration:
+Fragmentation
+Page table size 
+Resolution
+I/O overhead
+Number of page faults
+Locality
+TLB size and effectiveness
+Always power of 2, usually in the range 212(4,096 bytes) to 222
+(4,194,304 bytes)
+On average, growing over time
+
+--- PAGE 71 ---
+10.71 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Other Issues –TLB Reach 
+TLB Reach -The amount of memory accessible from the TLB
+TLB Reach = (TLB Size) X (Page Size)
+Ideally, the working set of each process is stored in the TLB
+Otherwise there is a high degree of page faults
+Increase the Page Size
+This may lead to an increase in fragmentation as not all 
+applications require a large page size
+Provide Multiple Page Sizes
+This allows applications that require larger page sizes the 
+opportunity to use them without an increase in fragmentation
+
+--- PAGE 72 ---
+10.72 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Other Issues –Program Structure
+Program structure
+int[128,128] data;
+Each row is stored in one page 
+Program 1 
+for (j = 0; j <128; j++)
+for (i = 0; i < 128; i++)
+data[i,j] = 0;
+128 x 128 = 16,384 page faults 
+Program 2 
+for (i = 0; i < 128; i++)
+for (j = 0; j < 128; j++)
+data[i,j] = 0;
+128 page faults
+
+--- PAGE 73 ---
+10.73 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Other Issues –I/O interlock
+I/O Interlock–Pages must 
+sometimes be locked into memory
+Consider I/O -Pages that are used 
+for copying a file from a device 
+must be locked from being selected 
+for eviction by a page replacement 
+algorithm
+Pinningof pages to lock into 
+memory
+
+
+--- PAGE 74 ---
+10.74 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Operating System Examples
+Windows
+Solaris 
+
+--- PAGE 75 ---
+10.75 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Windows
+Uses demand paging with clustering. Clustering brings in pages 
+surrounding the faulting page
+Processes are assigned working set minimumand working set 
+maximum
+Working set minimum is the minimum number of pages the 
+process is guaranteed to have in memory
+A process may be assigned as many pages up to its working set 
+maximum
+When the amount of free memory in the system falls below a 
+threshold, automatic working set trimmingis performed to 
+restore the amount of free memory
+Working set trimming removes pages from processes that have 
+pages in excess of their working set minimum
+
+--- PAGE 76 ---
+10.76 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Solaris 
+Maintains a list of free pages to assign faulting processes
+Lotsfree–threshold parameter (amount of free memory) to 
+begin paging
+Desfree–threshold parameter to increasing paging
+Minfree–threshold parameter to being swapping
+Paging is performed by pageoutprocess
+Pageoutscans pages using modified clock algorithm
+Scanrateis the rate at which pages are scanned. This ranges 
+from slowscanto fastscan
+Pageoutis called more frequently depending upon the amount of 
+free memory available
+Priority paging gives priority to process code pages
+
+--- PAGE 77 ---
+10.77 Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Solaris 2 Page Scanner
+minfree
+scan rate
+100 
+slowscan
+8192 
+fastscan
+desfree
+amount of free memory
+lotsfree
+
+--- PAGE 78 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+End of Chapter 10

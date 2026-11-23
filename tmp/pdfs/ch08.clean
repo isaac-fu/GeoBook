@@ -1,0 +1,512 @@
+
+--- PAGE 1 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+Chapter 8:  Deadlocks
+
+--- PAGE 2 ---
+
+Chapter 8:  Deadlocks
+*System Model
+*Deadlock Characterization
+*Methods for Handling Deadlocks
+*Deadlock Prevention
+*Deadlock Avoidance
+*Deadlock Detection 
+*Recovery from Deadlock 
+
+--- PAGE 3 ---
+
+Chapter Objectives
+*To develop a description of deadlocks, which prevent 
+sets of concurrent processes from completing their 
+tasks
+*To present a number of different methods for 
+preventing or avoiding deadlocks in a computer 
+system
+
+--- PAGE 4 ---
+
+System Model
+*System consists of resources
+*Resource types R1, R2, . . ., Rm
+CPU cycles, memory space, I/O devices
+*Each resource type Rihas Wiinstances.
+*Each process utilizes a resource as follows:
+-request 
+-use 
+-release
+
+--- PAGE 5 ---
+
+Deadlock Characterization
+*Mutual exclusion:only one process at a time can use a 
+resource
+*Hold and wait:a process holding at least one resource is 
+waiting to acquire additional resources held by other 
+processes
+*No preemption:a resource can be released only voluntarily 
+by the process holding it, after that process has completed 
+its task
+*Circular wait:there exists a set {P0, P1, …, Pn} of waiting 
+processes such that P0 is waiting for a resource that is held 
+by P1, P1is waiting for a resource that is held by P2, …, Pn–1
+is waiting for a resource that is held by Pn, and Pnis waiting 
+for a resource that is held by P0.
+Deadlock can arise if four conditions hold simultaneously.
+
+--- PAGE 6 ---
+
+Deadlock with Mutex Locks
+*Deadlocks can occur via system calls, locking, etc.
+*See example box in text page 318 for mutex deadlock
+
+--- PAGE 7 ---
+
+Resource-Allocation Graph
+*V is partitioned into two types:
+-P= {P1, P2, …, Pn}, the set consisting of all the processes 
+in the system
+-R= {R1, R2, …, Rm}, the set consisting of all resource 
+types in the system
+*request edge–directed edge Pi ®Rj
+*assignment edge–directed edge Rj®Pi
+A set of vertices V and a set of edges E.
+
+--- PAGE 8 ---
+
+Resource-Allocation Graph (Cont.)
+*Process
+*Resource Type with 4 instances
+*Pirequests instance of Rj
+*Piis holding an instance of Rj
+Pi
+Pi
+Rj
+Rj
+
+--- PAGE 9 ---
+
+Example of a Resource Allocation Graph
+
+
+--- PAGE 10 ---
+
+Resource Allocation Graph With A Deadlock
+
+
+--- PAGE 11 ---
+
+Graph With A Cycle But No Deadlock
+
+
+--- PAGE 12 ---
+
+Basic Facts
+*If graph contains no cycles Þno deadlock
+*If graph contains a cycle Þ
+-if only one instance per resource type, then deadlock
+-if several instances per resource type, possibility of 
+deadlock
+
+--- PAGE 13 ---
+
+Methods for Handling Deadlocks
+*Ensure that the system will neverenter a deadlock 
+state:
+-Deadlock prevention
+-Deadlock avoidence
+*Allow the system to enter a deadlock state and then 
+recover
+*Ignore the problem and pretend that deadlocks never 
+occur in the system; used by most operating systems, 
+including UNIX
+
+--- PAGE 14 ---
+
+Deadlock Prevention
+*Mutual Exclusion–not required for sharable resources 
+(e.g., read-only files); must hold for non-sharable resources
+*Hold and Wait–must guarantee that whenever a process 
+requests a resource, it does not hold any other resources
+-Require process to request and be allocated all its 
+resources before it begins execution, or allow process 
+to request resources only when the process has none 
+allocated to it.
+-Low resource utilization; starvation possible
+Restrain the ways request can be made
+
+--- PAGE 15 ---
+
+Deadlock Prevention (Cont.)
+*No Preemption–
+-If a process that is holding some resources requests 
+another resource that cannot be immediately allocated to 
+it, then all resources currently being held are released
+-Preempted resources are added to the list of resources 
+for which the process is waiting
+-Process will be restarted only when it can regain its old 
+resources, as well as the new ones that it is requesting
+*Circular Wait–impose a total ordering of all resource types, 
+and require that each process requests resources in an 
+increasing order of enumeration
+
+--- PAGE 16 ---
+
+Deadlock Example
+/* thread one runs in this function */ 
+void *do_work_one(void *param)
+{ 
+pthread_mutex_lock(&first_mutex); 
+pthread_mutex_lock(&second_mutex); 
+/** * Do some work */
+pthread_mutex_unlock(&second_mutex); 
+pthread_mutex_unlock(&first_mutex); 
+pthread_exit(0); 
+} 
+/* thread two runs in this function */ 
+void *do_work_two(void *param)
+{ 
+pthread_mutex_lock(&second_mutex); 
+pthread_mutex_lock(&first_mutex); 
+/** * Do some work */
+pthread_mutex_unlock(&first_mutex); 
+pthread_mutex_unlock(&second_mutex); 
+pthread_exit(0); 
+} 
+
+--- PAGE 17 ---
+
+Deadlock Example with Lock Ordering
+void transaction(Account from, Account to, double amount) 
+{ 
+mutex lock1, lock2; 
+lock1 = get_lock(from); 
+lock2 = get_lock(to); 
+acquire(lock1); 
+acquire(lock2); 
+withdraw(from, amount); 
+deposit(to, amount); 
+release(lock2); 
+release(lock1); 
+} 
+Transactions 1 and 2 execute concurrently.  Transaction  1 transfers $25 
+from account A to account B, and Transaction 2 transfers $50 from account 
+B to account A
+    
+
+--- PAGE 18 ---
+
+Deadlock Avoidance
+*Simplest and most useful model requires that each process 
+declare the maximum numberof resources of each type 
+that it may need
+*The deadlock-avoidance algorithm dynamically examines 
+the resource-allocation state to ensure that there can never 
+be a circular-wait condition
+*Resource-allocation stateis defined by the number of 
+available and allocated resources, and the maximum 
+demands of the processes
+Requires that the system has some additional a priori information 
+available
+
+--- PAGE 19 ---
+
+Safe State
+*When a process requests an available resource, system must 
+decide if immediate allocation leaves the system in a safe state
+*System is in safe stateif there exists a sequence <P1, P2, …, Pn> 
+of ALL the  processes  in the systems such that  for each Pi, the 
+resources that Pi can still request can be satisfied by currently 
+available resources + resources held by all the Pj, withj < I
+*That is:
+-If Piresource needs are not immediately available, then Pican 
+wait until all Pjhave finished
+-When Pjis finished, Pican obtain needed resources, execute, 
+return allocated resources, and terminate
+-When Piterminates, Pi +1can obtain its needed resources, and 
+so on 
+
+--- PAGE 20 ---
+
+Basic Facts
+*If a system is in safe state Þno deadlocks
+*If a system is in unsafe state Þpossibility of deadlock
+*Avoidance Þensure that a system will never enter an 
+unsafe state.
+
+--- PAGE 21 ---
+
+Safe, Unsafe, Deadlock State 
+
+
+--- PAGE 22 ---
+
+Avoidance Algorithms
+*Single instance of a resource type
+-Use a resource-allocation graph
+*Multiple instances of a resource type
+-Use the banker’s algorithm
+
+--- PAGE 23 ---
+
+Resource-Allocation Graph Scheme
+*Claim edgePi®Rjindicated that process Pjmay request 
+resource Rj; represented by a dashed line
+*Claim edge converts to request edge when a process requests 
+a resource
+*Request edge converted to an assignment edge when the  
+resource is allocated to the process
+*When a resource is released by a process, assignment edge 
+reconverts to a claim edge
+*Resources must be claimed a prioriin the system
+
+--- PAGE 24 ---
+
+Resource-Allocation Graph
+
+
+--- PAGE 25 ---
+
+Unsafe State In Resource-Allocation Graph
+
+
+--- PAGE 26 ---
+
+Resource-Allocation Graph Algorithm
+*Suppose that processPirequests a resource Rj
+*The request can be granted only if converting the 
+request edge to an assignment edge does not result 
+in the formation of a cycle in the resource allocation 
+graph
+
+--- PAGE 27 ---
+
+Banker’s Algorithm
+*Multiple instances
+*Each process must a priori claim maximum use
+*When a process requests a resource it may have to wait  
+*When a process gets all its resources it must return them in a 
+finite amount of time
+
+--- PAGE 28 ---
+
+Data Structures for the Banker’s Algorithm 
+*Available:Vector of length m. If available [j] = k, there arek
+instances of resource type Rjavailable
+*Max: n x mmatrix.  If Max [i,j] = k, then process Pimay request at 
+mostk instances of resource type Rj
+*Allocation:  n xmmatrix.  If Allocation[i,j] = kthenPiis currently 
+allocated kinstances of Rj
+*Need:  n xmmatrix. If Need[i,j] =k, thenPimay need kmore 
+instances of Rjto complete its task
+Need[i,j]= Max[i,j] –Allocation[i,j]
+Let n = number of processes, and m = number of resources types. 
+
+--- PAGE 29 ---
+
+Safety Algorithm
+1.Let Workand Finishbe vectors of lengthmandn, respectively.  
+Initialize:
+Work = Available
+Finish [i] =false fori= 0, 1, …, n-1
+2.Find an isuch that both: 
+(a) Finish[i] = false
+(b) Needi£Work
+If no suchi exists, go to step 4
+3.  Work= Work + Allocationi
+Finish[i] =true
+go to step 2
+4.If Finish[i] == truefor all i, then the system is in a safe state
+
+--- PAGE 30 ---
+
+Resource-Request Algorithm for Process Pi
+Requesti= request vector for process Pi.  If Requesti[j] = kthen 
+process Piwants kinstances of resource type Rj
+1.If Requesti£Needigo to step 2.  Otherwise, raise error condition, 
+since process has exceeded its maximum claim
+2.If Requesti£Available, go to step 3.  Otherwise Pimust wait, 
+since resources are not available
+3.Pretend to allocate requested resources to Piby modifying the 
+state as follows:
+Available= Available  –Requesti;
+Allocationi= Allocationi+ Requesti;
+Needi=Needi–Requesti;
+-If safe Þthe resources are allocated to Pi
+-If unsafe ÞPimust wait, and the old resource-allocation state 
+is restored
+
+--- PAGE 31 ---
+
+Example of Banker’s Algorithm
+*5 processes P0  through P4; 
+3 resource types:
+A(10 instances),  B(5instances), and C(7 instances)
+*Snapshot at time T0:
+Allocation Max Available
+A B C A B C A B C
+P0 0 1 0 7 5 3 3 3 2
+P1 2 0 0 3 2 2  
+P2 3 0 2 9 0 2
+P3 2 1 1 2 2 2
+P4 0 0 2 4 3 3  
+
+--- PAGE 32 ---
+
+Example (Cont.)
+*The content of the matrix Needis defined to be Max–Allocation
+Need
+A B C
+P0 7 4 3 
+P1 1 2 2 
+P2 6 0 0 
+P3 0 1 1
+P4 4 3 1 
+*The system is in a safe state since the sequence < P1, P3, P4, P2, P0> 
+satisfies safety criteria
+
+--- PAGE 33 ---
+
+Example:  P1Request (1,0,2)
+*Check that Request £Available (that is, (1,0,2) £(3,3,2) Þtrue
+Allocation Need Available
+A B C A B C A B C 
+P0 0 1 0 7 4 3 2 3 0
+P1 3 0 2             0 2 0 
+P2 3 0 2 6 0 0 
+P3 2 1 1 0 1 1
+P4 0 0 2 4 3 1 
+*Executing safety algorithm shows that sequence < P1, P3, P4, P0, P2> 
+satisfies safety requirement
+*Can request for (3,3,0) by P4be granted?
+*Can request for (0,2,0) by P0be granted?
+
+--- PAGE 34 ---
+
+Deadlock Detection
+*Allow system to enter deadlock state 
+*Detection algorithm
+*Recovery scheme
+
+--- PAGE 35 ---
+
+Single Instance of Each Resource Type
+*Maintain wait-for graph
+-Nodes are processes
+-Pi®Pj   if Piis waiting forPj
+*Periodically invoke an algorithm that searches for a cycle in the 
+graph. If there is a cycle, there exists a deadlock
+*An algorithm to detect a cycle in a graph requires an order ofn2
+operations, where nis the number of vertices in the graph
+
+--- PAGE 36 ---
+
+Resource-Allocation Graph and  Wait-for Graph
+Resource-Allocation Graph Corresponding wait-for graph
+
+
+--- PAGE 37 ---
+
+Several Instances of a Resource Type
+*Available:A vector of length mindicates the number of 
+available resources of each type
+*Allocation:An n xmmatrix defines the number of resources 
+of each type currently allocated to each process
+*Request:An n xmmatrix indicates the current request  of 
+each process.  If Request [i][j] = k, then processPiis 
+requestingkmore instances of resource type Rj.
+
+--- PAGE 38 ---
+
+Detection Algorithm
+1.Let Workand Finishbe vectors of length mand n, respectively 
+Initialize:
+(a) Work= Available
+(b)For i= 1,2, …,n, if Allocationi¹0, then 
+Finish[i] = false; otherwise, Finish[i] = true
+2.Find an index isuch that both:
+(a)Finish[i] == false
+(b)Requesti£Work
+If no such iexists, go to step 4
+
+--- PAGE 39 ---
+
+Detection Algorithm (Cont.)
+3.Work= Work+ Allocationi
+Finish[i] = true
+go to step 2
+4.If Finish[i] == false, for some i, 1 £i£n, then the system is in 
+deadlock state. Moreover, if Finish[i] == false, then Piis 
+deadlocked
+Algorithm requires an order of O(m x n2) operations to detect 
+whether the system is in deadlocked state
+
+--- PAGE 40 ---
+
+Example of Detection Algorithm
+*Five processes P0through P4;three resource types 
+A (7 instances), B (2 instances), and C(6 instances)
+*Snapshot at time T0:
+AllocationRequest Available
+A B C A B C A B C
+P0 0 1 0             0 0 0 0 0 0
+P1 2 0 0 2 0 2
+P2 3 0 3             0 0 0 
+P3 2 1 1 1 0 0 
+P4 0 0 2 0 0 2
+*Sequence <P0, P2, P3, P1, P4> will result in Finish[i] = true for all i
+
+--- PAGE 41 ---
+
+Example (Cont.)
+*P2requests an additional instance of typeC
+Request
+A B C
+P0 0 0 0
+P1 2 0 2
+P2 0 0 1
+P3 1 0 0 
+P4 0 0 2
+*State of system?
+-Can reclaim resources held by process P0, but insufficient 
+resources to fulfill other processes; requests
+-Deadlock exists, consisting of processes P1, P2, P3, and P4
+
+--- PAGE 42 ---
+
+Detection-Algorithm Usage
+*When, and how often, to invoke depends on:
+-How often a deadlock is likely to occur?
+-How many processes will need to be rolled back?
+4one for each disjoint cycle
+*If detection algorithm is invoked arbitrarily, there may be many 
+cycles in the resource graph and so we would not be able to tell 
+which of the many deadlocked processes “caused”the 
+deadlock.
+
+--- PAGE 43 ---
+
+Recovery from Deadlock:  Process Termination
+*Abort all deadlocked processes
+*Abort one process at a time until the deadlock cycle is eliminated
+*In which order should we choose to abort?
+1.Priority of the process
+2.How long process has computed, and how much longer to 
+completion
+3.Resources the process has used
+4.Resources process needs to complete
+5.How many processes will need to be terminated
+6.Is process interactive or batch?
+
+--- PAGE 44 ---
+
+Recovery from Deadlock:  Resource Preemption
+*Selecting a victim –minimize cost
+*Rollback–return to some safe state, restart process for that 
+state
+*Starvation–same process may always be picked as victim, 
+include number of rollback in cost factor
+
+--- PAGE 45 ---
+Silberschatz, Galvin and Gagne ©2018Operating System Concepts –10thEdition
+End of Chapter 8
