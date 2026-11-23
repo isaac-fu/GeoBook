@@ -28,11 +28,11 @@ Set `MAPBOX_TOKEN` in the root `.env` and recreate the API for live travel estim
 
 1. Register a guest account, open a featured demo property, and select future dates and guests.
 2. Check availability, select a room, and review the server-calculated total.
-3. Confirm the explicitly labeled demo reservation. No payment or actual accommodation is involved.
+3. Reserve the explicitly labeled demo room. When Stripe sandbox is configured, complete test checkout to confirm it. No real accommodation is reserved.
 4. Open **My bookings** to view or cancel it before check-in. **Updates** shows Kafka-delivered booking/cancellation notifications.
 5. Save favorite hotels and manage your name/password under your account.
 
-Startup seeds **Demo Harbor House** (San Francisco) and **Demo Park House** (New York), each with three physical rooms. Reseeding is idempotent. Imported real OSM hotels remain discovery-only without connected supplier inventory.
+Startup seeds **Demo Harbor House** (San Francisco), **Demo Park House** (New York), and six **Demo Seoul** properties near Myeongdong, Hongdae, Gangnam, Jongno, Itaewon, and Jamsil. Each has three physical rooms: 24 total, including 18 in Seoul. All demo prices are fictional USD rates, including Korea. Reseeding is insert-only and preserves edits. Imported real OSM hotels remain discovery-only without connected supplier inventory.
 
 On port 8081, register an operator account, create a property, and add rooms with capacity and rates. Edit descriptions, amenities, attributed/licensed photo URLs, publication status, room availability blocks, and rates; view your reservations. Each inventory row represents one physical room, not a room-type allocation. Set a room type (for example, King suite), then edit the room to add up to ten optional rate plans with a nightly supplement, breakfast inclusion, and minimum stay. Room only remains available at the base rate; all demo plans retain free cancellation before check-in. Operator-created inventory is also demo inventory.
 
@@ -65,27 +65,48 @@ An existing account must supply its matching password before promotion. The admi
 
 MongoDB stores hotel content and geography. PostgreSQL stores accounts, sessions, rooms, blocks, bookings, favorites, reviews, notifications, and outbox events.
 
-This is a local development MVP. Bookings and prices are demo data; live payment processing, taxes, supplier settlement, and outbound booking email/SMS are not implemented. Optional Stripe sandbox checkout is available for testing. Account verification and password recovery use SMTP with a local Mailpit inbox in Compose. Production needs managed secrets, HTTPS/secure cookies, restricted database access, and durable operations. Compose uses local HTTP and development credentials.
+This is a local development MVP. Bookings and prices are demo data; live payment processing, taxes, supplier settlement, and outbound booking email/SMS are not implemented. Stripe sandbox checkout supports payment-required inventory holds and background recovery. Account verification and password recovery use SMTP with a local Mailpit inbox in Compose. Production needs managed secrets, HTTPS/secure cookies, restricted database access, and durable operations. Compose uses local HTTP and development credentials.
 
 ## Hotel catalog
 
-Bundled OSM location files contain 146 records: Midtown Manhattan (60), San Francisco (20), Los Angeles (20), San Diego (20), Buffalo (18), and Albany (8). These are central-city samples, not statewide coverage. From `infra`:
+Bundled OSM location files contain 176 records: Midtown Manhattan (60), San Francisco (20), Los Angeles (20), San Diego (20), Buffalo (18), Albany (8), and central Seoul (30). These are central-city samples, not complete regional coverage. From `infra`:
 
 ```powershell
 docker compose exec api node --experimental-strip-types scripts/import-hotels.ts data/osm-midtown.json --apply
 docker compose exec api node --experimental-strip-types scripts/import-hotels.ts data/osm-california-new-york.json --apply
+docker compose exec api node --experimental-strip-types scripts/import-hotels.ts data/osm-seoul.json --apply
 docker compose exec api node --experimental-strip-types scripts/verify-catalog.ts
 ```
 
 Existing IDs are skipped to preserve edits. Omit `--apply` for validation only. Imports are explicit maintenance tasks, never startup or guest-search side effects. Search city names, “California”, or “New York” after import.
 
-Fresh region samples support `--osm-region=san-francisco`, `los-angeles`, `san-diego`, `buffalo`, `albany`, and `midtown`. `OVERPASS_URL` selects an optional public query server; servers can be temporarily unavailable. For host-run commands, prefix script/data paths with `services/api/`.
+Fresh region samples support `--osm-region=seoul`, `san-francisco`, `los-angeles`, `san-diego`, `buffalo`, `albany`, and `midtown`. `OVERPASS_URL` selects an optional public query server; servers can be temporarily unavailable. For host-run commands, prefix script/data paths with `services/api/`. Search “Seoul”, “South Korea”, or “KR” after importing. Enable discovery mode and include unknown rates to see imported properties in travel search.
 
 Schemas validate geography, coordinates, nullable rates, descriptions, ratings with provider attribution, amenities, licensed images, and provenance. MongoDB has a 2dsphere index. OSM supplies locations, not live rates, inventory, photographs, or reviews; missing content is labeled. Preserve catalog NOTICE files and attribution to © OpenStreetMap contributors under [ODbL](https://www.openstreetmap.org/copyright). Separate OSM elements may describe the same physical property and require reconciliation.
 
 ## Elasticsearch hotel search
 
-The guest destination box now offers autocomplete after two characters, waits 300 ms before requesting suggestions, and cancels stale requests. **Best match** uses typo-tolerant matching, prefix completion, and boosted hotel/place matches. Queries can span fields, such as “Harbor California”. Lowercase and ASCII-folding analysis supports case/accent-insensitive matching. This is text search, not natural-language interpretation of dates, budgets, or journey constraints.
+The guest destination box offers autocomplete after two characters, waits 300 ms before requesting suggestions, and cancels stale requests. **Best match** uses typo-tolerant matching, prefix completion, and boosted hotel/place matches. Queries can span fields, such as “Harbor California”. Lowercase and ASCII-folding analysis supports case/accent-insensitive matching. Natural-language interpretation is an explicit review action described below.
+
+### Facets and reviewed natural-language search
+
+For a query such as `hotels in Seoul under $150 with wifi for 2 guests`, review the proposed **Seoul / $150 / Wi-Fi / 2 guests** criteria and click **Apply & search**. This submits the parsed destination and filters immediately; it does not search the full sentence as a hotel name. The frontend also accepts older interpretation responses that omit the recognition flag. Rebuild both API and frontend containers together when updating search behavior.
+
+Destination and travel result cards display the catalog rating normalized to `/10`, review count, and provider. Missing, invalid, or zero-review ratings show **Not yet rated**; sample OSM listings are not assigned fabricated scores. These cards use the same published rating used by catalog filtering and sorting.
+
+Submitting a query now automatically opens the review panel when structured language is recognized; ordinary names still search directly. Supported additions include `between $100 and $200`, `above $100`, `for two guests` (one through six), `cheapest first`, `most expensive`, `highest rated`, and `name A-Z`. Reversed ranges and invalid calendar dates are flagged; foreign-currency budgets and negation preserve the original text for manual correction. Use **Search original text instead** to bypass interpretation. Applied criteria remain editable, including minimum/maximum nightly USD. This remains a bounded rules-based parser, not a general language model.
+
+Elasticsearch snapshots now index destination aliases: Seoul can match `서울`/`서울특별시`, South Korea can match `대한민국`/`한국`/`Republic of Korea`, and NYC/SF/LA match their respective cities. MongoDB fallback recognizes these aliases too. The next snapshot rebuild detects the schema version automatically; existing indices continue to serve searches until the alias switches to the new snapshot.
+
+Result toolbars support ascending/descending price, published rating, and hotel-name sorting. Destination search also supports relevance; travel results add multi-modal travel time and route distance. Changing the result sort reruns the query (and resets destination pagination), so ordering applies before page/result limits. Unknown prices and ratings remain last in both directions, with hotel ID as the stable tie-breaker. Travel price sorting uses the freshly checked available-room quote when dates are supplied. Travel time/distance compare each hotel's best eligible mode even in descending order. Travel sorting needs an anchor and selected modes, so it lives in Explore travel times. The travel form also exposes amenity and rating filters.
+
+API sorting uses `sortOrder=asc|desc` alongside destination `sort=relevance|price|rating|name` or travel `sortBy=duration|distance|price|rating|name`. Elasticsearch's next automatic snapshot adds the normalized rating field; an immediate rebuild is available through the indexer command below.
+
+The home page supports Wi-Fi, parking, pool, breakfast, gym, and accessible amenity filters, plus minimum published ratings normalized to 0–10. Multiple amenities require all selections. Unknown amenities do not count as present; missing ratings/review counts do not qualify for a rating threshold. Ratings here use the catalog's attributed rating, not a live aggregation of GeoBook reviews. Counts represent all current matches, not only the page and not predicted counts after removing a filter. They include current visibility, selected filters, and date/guest eligibility. Counts are omitted beyond 10,000 matches. If Elasticsearch cannot produce complete facet results, search visibly falls back to MongoDB literal matching.
+
+Select **Interpret a natural-language search**, for example `hotels in Seoul under $150 with wifi for 2 guests rated 8+`. The deterministic parser proposes destination, nightly USD limit, guests, amenities, and rating. Explicit dates use `YYYY-MM-DD to YYYY-MM-DD`. Review the proposal, edit its destination if needed, and apply it to the editable search form before pressing Search stays. No LLM or extra API key is needed. Negation is preserved without interpreting it; relative dates, attraction proximity, and arbitrary language are not inferred. Unsupported phrases remain visible for correction. All applied values are validated again by normal search.
+
+API: `POST /api/hotels/interpret` with `{ "text": "..." }`; `GET /api/hotels` accepts `amenities=wifi,pool`, `minRating=8`, and `facets=true`. Travel search accepts the same amenity keys as an array and `minRating` as a number.
 
 ```mermaid
 flowchart LR
@@ -189,7 +210,21 @@ The API returns GeoJSON contours per mode, each hotel's duration in seconds and 
 
 Outbound searches prefilter MongoDB hotel GeoJSON points with the outer contour using a 2dsphere index, then calculate matrix estimates in batches of 24 hotels plus the anchor. Contours are approximate: this mode ranks the candidates admitted by those polygons. Inbound searches do not use outbound contours to exclude hotels, because route direction matters; returned contours are explicitly labeled outbound context. Matrix results enforce the final budgets.
 
-This first slice limits searches to 120 candidates and two concurrent requests per API process. Larger searches return 422 rather than silently ranking an arbitrary subset. Optional `checkIn`, `checkOut`, and `guests` apply live availability before the candidate limit; both dates are required together, stays may not start in the past, and the maximum stay is 90 nights. Responses include `meta.availabilityApplied`, `meta.stay`, `meta.checkedAt`, and an `availability` quote per ranked hotel when dates are supplied. Production work includes shared rate limits, a provider-policy-compliant cache, and stronger candidate discovery for inbound searches. Public transit, combined transport legs, departure-time traffic, and multiple destinations are future provider/UI work. No live routing data is mocked as real estimates.
+Discovery uses an explicit spherical radius (`radiusKm`, default 50, range 1–200) around the anchor in both directions. It evaluates up to 480 matching hotels (previously 120), or 60 when transit is selected. All admitted candidates are routed before ranking; results are not an arbitrary nearest-hotel shortlist. Oversized searches return 422 and ask for a smaller radius or narrower filters. This ranks within the declared radius, not globally. Two searches may run concurrently per API process, with six requests per observed IP per minute; production still needs shared rate limits. Optional `checkIn`, `checkOut`, and `guests` apply live availability before the candidate limit; both dates are required together, stays may not start in the past, and the maximum stay is 90 nights. Responses include `meta.availabilityApplied`, `meta.stay`, `meta.checkedAt`, and an `availability` quote per ranked hotel when dates are supplied.
+
+Routing-only caches are bounded, in memory, and expire after 60 seconds. Identical concurrent requests share work; network failures are not retained. Keys preserve exact coordinates, road mode, matrix direction/order, contour budgets, and transit departure time. Hotel content, room availability, and booking decisions are never cached by this layer. Restarting the API clears caches. Separate replicas do not share cache entries. Road matrices retain Mapbox's 24-hotels-plus-anchor batching. Large uncached multi-mode requests can still hit provider quotas and return an explicit error.
+
+### Optional walking + public transit
+
+Set `OTP_GRAPHQL_URL` to an **OpenTripPlanner 2 GTFS GraphQL** endpoint supporting the `plan` query, such as `http://host.docker.internal:8801/otp/gtfs/v1` for an OTP server you run on host port 8801. Set `OTP_TIMEZONE` to the graph's IANA timezone (`Asia/Seoul` for Seoul). Recreate the API after changing environment variables. OTP and a licensed, current regional OSM/GTFS graph are **not bundled**; an endpoint without appropriate coverage/schedules cannot produce Seoul transit results. This adapter targets the documented legacy `plan` schema, which OTP now deprecates in favor of `planConnection`; validate compatibility when upgrading your OTP deployment.
+
+The travel form enables **Walking + public transit** only when an endpoint is configured. Choose a future departure time (within 90 days), entered in your device's local timezone and sent as an ISO instant. The API converts it into the graph's local date/time. OTP returns combined walking and transit itineraries; total time includes initial waiting, transfers, and all legs. Earliest arrival among returned itineraries is selected, with its total route distance. A walking-only itinerary is not labeled transit. Click a result's hotel name to inspect its leg modes/distances. Coverage failures are reported, never approximated with driving speeds.
+
+Transit-only search does not require Mapbox routing. Mixed searches still use Mapbox for road modes. Transit has no isochrone polygons in this implementation; whenever transit is selected, road contours are visual context only and cannot exclude its candidate hotels. Matrix/itinerary totals enforce final time and distance budgets. Departure-time road traffic and multiple travel anchors remain future work.
+
+Provider contracts: [Mapbox Matrix profiles/limits](https://docs.mapbox.com/api/navigation/matrix/), [OTP plan query](https://docs.opentripplanner.org/api/dev-2.x/graphql-gtfs/queries/plan), and [OTP itinerary legs](https://docs.opentripplanner.org/api/dev-2.x/graphql-gtfs/types/Itinerary). Tests inject provider fixtures; no live Mapbox/OTP routing was verified.
+
+For Seoul anchors, manual map/coordinate selection works independently of place lookup. Mapbox's [documented Search Box coverage](https://docs.mapbox.com/api/search/search-box/#supported-geographies) does not list South Korea, so Seoul attraction/address lookup is not guaranteed by the current provider.
 
 Hotel documents require `priceFrom` and `location: { type: "Point", coordinates: [longitude, latitude] }`. Set MAPBOX_TOKEN in the environment (Compose passes it through); credentials stay on the server. Run `npm install`, `npm --workspace services/api run build`, and `npm --workspace services/api test`.
 
@@ -215,9 +250,11 @@ node --env-file=.env services/api/test/notifications.cjs
 
 The first requires PostgreSQL and MongoDB and tests migration reruns, authentication, ownership, an eight-request booking race, idempotency, cancellation, availability blocks, rate-plan pricing/minimum stays/shared inventory, booked-term snapshots, reviews, moderation, password rotation, verification links, recovery expiry/replay, concurrent password resets, and sandbox payment creation/webhooks/refunds. The second also requires Kafka and a built worker; it verifies outbox delivery and duplicate handling with an isolated topic/group. Use a local development database account with schema creation permission, never production.
 
-## Optional Stripe sandbox checkout
+## Payment holds and background recovery
 
-After confirming a demo reservation, open **My bookings → Open Stripe test checkout**. Payment is an optional test on an already-confirmed reservation; it does not reserve real accommodation or gate demo inventory. Only test-mode card payments are supported. Payment status is separate from reservation status, and returning from Stripe does not itself mark a payment successful.
+With Stripe configured, new reservations require test payment by default. A reservation starts as `pending_payment` and blocks its room for 15 minutes. Opening checkout once sets a fixed 35-minute deadline; retries do not extend it. Verified payment changes the reservation to `confirmed` and emits one confirmation event. Returning from Stripe alone never confirms payment. My bookings shows hold countdowns and refreshes pending reservations automatically. These are inventory holds, not card authorization holds: checkout collects a sandbox payment.
+
+Without Stripe credentials, demo reservations confirm immediately. Set `PAYMENT_REQUIRED=false` to retain optional checkout with configured credentials. Existing confirmed reservations stay confirmed. Payment-required reservations must start after today, and each account may have at most five unresolved holds/cancellations.
 
 1. Set `STRIPE_SECRET_KEY` to a Stripe sandbox `sk_test_...` key. Live keys are rejected at startup.
 2. Forward sandbox events with the Stripe CLI:
@@ -226,13 +263,26 @@ After confirming a demo reservation, open **My bookings → Open Stripe test che
    stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_succeeded,checkout.session.async_payment_failed --forward-to localhost:4000/api/payments/webhook
    ```
 
-3. Set `STRIPE_WEBHOOK_SECRET` to the listener's signing secret and restart/recreate the API. Keep both credentials server-side. `PUBLIC_APP_URL` controls the return destination (port 8080 for Docker, 5173 for Vite).
-4. Create a future demo reservation, open checkout, and use [Stripe's documented test payment details](https://docs.stripe.com/testing). Return to My bookings and refresh the payment status after webhook delivery.
-5. Cancel the reservation before check-in to close open checkout or refund the test payment. If Stripe is unavailable or the refund is pending/failed, cancellation leaves the reservation intact and can be retried.
+3. Set `STRIPE_WEBHOOK_SECRET` to the listener's signing secret and recreate the API and `payment-reconciler`. Keep both credentials server-side. `PUBLIC_APP_URL` controls the return destination (port 8080 for Docker, 5173 for Vite).
+4. Create a future demo reservation, open checkout, and use [Stripe's documented test payment details](https://docs.stripe.com/testing). Return to My bookings to see confirmation after webhook delivery or background recovery.
+5. Cancel before check-in to close unpaid checkout or refund the test payment. The API first saves `cancel_pending`, then contacts Stripe. A pending refund or outage returns HTTP 202; recovery continues without keeping the browser open. The room remains blocked until closure/refund is verified.
 
-The API charges the saved server-calculated total, verifies raw-body webhook signatures, checks reservation/amount/currency/test mode, and retrieves current provider state to handle duplicate and reordered events. Checkout creation and refunds use stable idempotency keys. A persisted checkout intent recovers a lost creation response; if it remains unresolved for 23 hours, further attempts require operator reconciliation rather than risking a duplicate charge. One checkout is allowed per reservation. Expired checkout does not cancel the demo reservation; cancel and create another reservation to repeat the test. Totals above 99,999,999 cents are rejected.
+The API charges the saved server-calculated total, verifies raw-body webhook signatures, checks reservation/amount/currency/test mode, and retrieves current provider state to handle duplicate and reordered events. Checkout creation and refunds use stable idempotency keys. A persisted checkout intent recovers a lost creation response; if it remains unresolved for 23 hours, further attempts require operator reconciliation rather than risking a duplicate charge. One checkout is allowed per reservation. Expired unpaid checkout releases a payment-required hold; a new reservation is needed to try again. Legacy optional-payment reservations retain their confirmed status. Totals above 99,999,999 cents are rejected.
 
-Sandbox checkout is disabled without credentials. Integration tests use an injected fake provider and signed test webhooks; they exercise lost responses, concurrent creation, mismatched amounts, invalid signatures, refunds, and cancellation failures without contacting Stripe. Hosted checkout still requires a manual sandbox run with your credentials. Durable reconciliation jobs, dashboard-initiated refund synchronization, payment-required inventory holds, taxes, and production payments remain future work.
+Compose runs `payment-reconciler` separately from the API. It polls every 15 seconds, processes up to 25 due records per batch, and uses PostgreSQL row locks to coordinate with API requests, webhooks, and other workers. Retry state survives restarts. Transient failures back off from 30 seconds to 15 minutes; 12 failures or a permanent mismatch moves the payment to operator review. Pending refunds retry every minute. The admin portal's payment recovery queue shows errors, attempts, and last check, with an authorized retry action. Retry never forces a payment successful or releases uncertain inventory.
+
+Unopened holds expire locally. Open sessions must be closed through Stripe before release; if payment wins the expiry race, the booking confirms instead. Stripe outages can therefore keep inventory blocked beyond the displayed deadline. Late payments on terminal reservations are refunded without resurrecting the booking. Payment confirmations and booking events commit in one transaction, and the exclusion constraint protects `confirmed`, `pending_payment`, and `cancel_pending` stays.
+
+From `infra`, rebuild and start the services:
+
+```powershell
+docker compose --env-file ../.env up --build -d
+docker compose logs --tail=100 payment-reconciler
+```
+
+For host development, run `node --env-file=.env services/api/dist/payment-reconciler.js` after building; add `--once` for one recovery batch. Keep the worker running for automatic expiry and refunds. If a record needs review, inspect its Checkout/refund state in Stripe before retrying. Do not delete payment records or reset idempotency keys to release inventory.
+
+Integration tests use an injected fake provider and signed test webhooks without contacting Stripe. Hosted checkout still requires a manual sandbox run with your credentials. General dashboard-initiated refund synchronization, taxes, production payments, and external monitoring/alerts remain future work.
 
 Provider references: [Checkout fulfillment](https://docs.stripe.com/checkout/fulfillment), [webhook verification](https://docs.stripe.com/events/manage-webhook-endpoints), and [refunds](https://docs.stripe.com/api/refunds/create).
 
@@ -242,12 +292,13 @@ Webhook receipts are committed in PostgreSQL together with payment updates. Conc
 
 A webhook arriving after a lost checkout response can recover the session through the original persisted idempotency key, without requiring the guest to click again. Unresolved intents older than 23 hours still require operator reconciliation; do not delete them or replace the key blindly. Event receipt rows contain identifiers/timestamps only, not full payment payloads.
 
-Cancellation checks the complete paginated refund history (up to 1,000 refunds, then stops for reconciliation), counts successful refund amounts including manual refunds, and requests only the outstanding balance. A partial refund with matching metadata is not treated as a full refund. Pending refunds prevent room release; failed/cancelled GeoBook refunds require operator reconciliation. A lost successful refund response is recovered from provider history on retry. Cancellation does not commit until the full amount has been refunded or unpaid checkout has been closed. Pending cancellation/refund retries are currently initiated by the guest or operator, not a background job.
+Cancellation checks the complete paginated refund history (up to 1,000 refunds, then stops for reconciliation), counts successful refund amounts including manual refunds, and requests only the outstanding balance. A partial refund with matching metadata is not treated as a full refund. Pending refunds prevent room release; failed/cancelled GeoBook refunds require operator reconciliation. A lost successful refund response is recovered from provider history on retry. Cancellation intent commits before the provider request; final `cancelled` status commits only after a full refund or verified unpaid closure. The worker retries pending cancellation/refund requests automatically.
 
 Run the PostgreSQL-only regression suite after building the API:
 
 ```powershell
 node --env-file=.env services/api/test/payments-integration.cjs
+node --env-file=.env services/api/test/payment-holds-integration.cjs
 ```
 
 It creates and removes a randomly named test schema and uses an injected Stripe fake, exercising concurrent delivery/checkout, signature rejection, failed transaction retries, lost provider responses, partial/pending refunds, unpaid expiry, and the idempotency retention cutoff. No Stripe credentials or MongoDB are needed. Use a development database with schema creation permission. This does not replace a manual Stripe sandbox checkout/webhook test before deployment.
@@ -272,9 +323,8 @@ Availability returns eligible `rates` for each room, with `nightlyCents` and `to
 
 ## Next milestones
 
-Stripe sandbox checkout, verification/recovery email, and supplemental room rate plans are implemented. Further extensions: payment-required inventory holds, durable payment/email reconciliation, shared rate limits, pooled room-type inventory, seasonal pricing, and different cancellation policies.
-1. Search facets and natural-language intent parsing (Elasticsearch autocomplete, typo tolerance, and relevance ranking are implemented).
-2. Larger travel-search candidate discovery, caching, and supported transit/combined-mode routing (availability-aware travel search and anchor place search are implemented).
-
-Current travel modes are evaluated separately; they are not combined walking-plus-transit journeys.
+Stripe sandbox checkout, payment-required inventory holds, durable payment recovery, verification/recovery email, and supplemental room rate plans are implemented. Further extensions: durable email delivery, shared rate limits, pooled room-type inventory, seasonal pricing, and different cancellation policies.
+Search facets, reviewed natural-language parsing, bounded 480-candidate travel discovery, routing caches, and optional OTP walking-plus-transit integration are implemented. Suggested next milestones:
+1. Provision a Seoul transit graph and verify real itineraries, then add a South Korea-capable anchor place provider.
+2. Shared provider quotas/caches and durable email delivery with operational monitoring.
 

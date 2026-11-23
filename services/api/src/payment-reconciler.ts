@@ -9,7 +9,10 @@ async function main() {
   try {
     do {
       try { console.log('Payment recovery checked:', await payment.reconcileBatch()); }
-      catch { console.error('Payment recovery batch failed; retrying next cycle.'); }
+      catch {
+        console.error('Payment recovery batch failed; check database connectivity and migrations.');
+        if (process.argv.includes('--once')) process.exitCode=1;
+      }
       if (!stopping && !process.argv.includes('--once')) await new Promise<void>(resolve => { wake=resolve; timer=setTimeout(resolve,15000); });
     } while (!stopping && !process.argv.includes('--once'));
   } finally { await pool.end(); }

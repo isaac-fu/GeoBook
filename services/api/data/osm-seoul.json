@@ -1,0 +1,962 @@
+[
+  {
+    "_id": "osm:node:368950983",
+    "name": "New Seoul Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.978115,
+        37.567932
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368950983",
+      "url": "https://www.openstreetmap.org/node/368950983",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.528Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951009",
+    "name": "City Park Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.989818,
+        37.576549
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951009",
+      "url": "https://www.openstreetmap.org/node/368951009",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.530Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951091",
+    "name": "Hotel Waideu",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        127.004773,
+        37.560455
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951091",
+      "url": "https://www.openstreetmap.org/node/368951091",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.530Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951106",
+    "name": "SNUH Wonnam building",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "176 율곡로 03127",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.998287,
+        37.575648
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951106",
+      "url": "https://www.openstreetmap.org/node/368951106",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951116",
+    "name": "Crown Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.9881472,
+        37.5739867
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951116",
+      "url": "https://www.openstreetmap.org/node/368951116",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951151",
+    "name": "New Seoul Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.978116,
+        37.567995
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951151",
+      "url": "https://www.openstreetmap.org/node/368951151",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951163",
+    "name": "Central Tourist Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.9928615,
+        37.5687674
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951163",
+      "url": "https://www.openstreetmap.org/node/368951163",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951178",
+    "name": "Eseu Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.975144,
+        37.569898
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951178",
+      "url": "https://www.openstreetmap.org/node/368951178",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951212",
+    "name": "Tu Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        127.0042599,
+        37.5718801
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951212",
+      "url": "https://www.openstreetmap.org/node/368951212",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951247",
+    "name": "New Cheonji Tourist Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        127.003263,
+        37.565903
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951247",
+      "url": "https://www.openstreetmap.org/node/368951247",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951250",
+    "name": "New Oriental Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.983629,
+        37.560365
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951250",
+      "url": "https://www.openstreetmap.org/node/368951250",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951299",
+    "name": "Gogung Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.9967713,
+        37.57576
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951299",
+      "url": "https://www.openstreetmap.org/node/368951299",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951314",
+    "name": "Hotel Nunu",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.989564,
+        37.570996
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951314",
+      "url": "https://www.openstreetmap.org/node/368951314",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951336",
+    "name": "Tomji Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.989241,
+        37.572272
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951336",
+      "url": "https://www.openstreetmap.org/node/368951336",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951375",
+    "name": "Yeongbin Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        127.00544,
+        37.563065
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951375",
+      "url": "https://www.openstreetmap.org/node/368951375",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951378",
+    "name": "Daeseong Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.98927,
+        37.571831
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951378",
+      "url": "https://www.openstreetmap.org/node/368951378",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951396",
+    "name": "Noble Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.989544,
+        37.5767
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951396",
+      "url": "https://www.openstreetmap.org/node/368951396",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951411",
+    "name": "Sehwa Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        127.006974,
+        37.571999
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951411",
+      "url": "https://www.openstreetmap.org/node/368951411",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951414",
+    "name": "City Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.989784,
+        37.576539
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951414",
+      "url": "https://www.openstreetmap.org/node/368951414",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951426",
+    "name": "Useok Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.98411,
+        37.567443
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951426",
+      "url": "https://www.openstreetmap.org/node/368951426",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951431",
+    "name": "Hotel Ketcheu",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.988823,
+        37.57308
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951431",
+      "url": "https://www.openstreetmap.org/node/368951431",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951528",
+    "name": "Dulloseu Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.990619,
+        37.569202
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951528",
+      "url": "https://www.openstreetmap.org/node/368951528",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951579",
+    "name": "Hotel Biz Jongno-Insadong",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.98848,
+        37.573284
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951579",
+      "url": "https://www.openstreetmap.org/node/368951579",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951727",
+    "name": "Namsan Hill Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "35 소공로3길 04633",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.982299,
+        37.556569
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951727",
+      "url": "https://www.openstreetmap.org/node/368951727",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951826",
+    "name": "Asia World Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.972937,
+        37.562436
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951826",
+      "url": "https://www.openstreetmap.org/node/368951826",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951847",
+    "name": "New Cheonji Tourist Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        127.003229,
+        37.565876
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951847",
+      "url": "https://www.openstreetmap.org/node/368951847",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951957",
+    "name": "Hotel Sillasamseong Plaza",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.9750559,
+        37.5616129
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951957",
+      "url": "https://www.openstreetmap.org/node/368951957",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951978",
+    "name": "Gyowonnarajeju Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.99708,
+        37.572781
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951978",
+      "url": "https://www.openstreetmap.org/node/368951978",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368951995",
+    "name": "Paradise Beach Hotel",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        127.004057,
+        37.559782
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368951995",
+      "url": "https://www.openstreetmap.org/node/368951995",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  },
+  {
+    "_id": "osm:node:368952087",
+    "name": "Hotel Reseu",
+    "city": "Seoul",
+    "province": "Seoul",
+    "country": "South Korea",
+    "countryCode": "KR",
+    "address": "",
+    "description": null,
+    "rating": null,
+    "location": {
+      "type": "Point",
+      "coordinates": [
+        126.973156,
+        37.562185
+      ]
+    },
+    "priceFrom": null,
+    "currency": null,
+    "amenities": [],
+    "images": [],
+    "roomReferences": [],
+    "synthetic": false,
+    "source": {
+      "provider": "OpenStreetMap",
+      "id": "node/368952087",
+      "url": "https://www.openstreetmap.org/node/368952087",
+      "license": "ODbL-1.0",
+      "attribution": "© OpenStreetMap contributors",
+      "fetchedAt": "2026-11-23T21:18:32.531Z"
+    }
+  }
+]

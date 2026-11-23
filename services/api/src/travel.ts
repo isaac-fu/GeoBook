@@ -1,29 +1,34 @@
-export type Mode = 'walking' | 'cycling' | 'driving';
+import { RoutingCache } from './routing-cache.js';
+export type Mode = 'walking' | 'cycling' | 'driving' | 'transit';
 export type Point = [number, number];
 export type TravelQuery = {
   anchor: Point; modes: Mode[]; direction: 'from-anchor' | 'to-anchor';
   ringsMinutes: number[]; maxMinutes: number; maxDistanceMeters?: number;
-  match: 'any' | 'all'; sortBy: 'duration' | 'distance';
+  match: 'any' | 'all'; sortBy: 'duration' | 'distance' | 'price' | 'rating' | 'name'; sortOrder?: 'asc' | 'desc';
 };
 export type Hotel = { _id: unknown; location: { type: 'Point'; coordinates: Point }; [key: string]: unknown };
-export type Estimate = { durationSeconds: number; distanceMeters: number } | null;
+export type Estimate = { durationSeconds: number; distanceMeters: number; legs?: { mode: string; distanceMeters: number }[] } | null;
 type Polygon = { type: 'Polygon' | 'MultiPolygon'; coordinates: unknown[] };
 export type Contours = { type: 'FeatureCollection'; features: { type: 'Feature'; geometry: Polygon; properties: Record<string, unknown> }[] };
 
 export class RoutingError extends Error {}
 
 export class MapboxRouting {
+  private cache = new RoutingCache(60000,128);
   constructor(private token: string, private request: typeof fetch = fetch) {}
   private async get(url: URL) {
     if (!this.token) throw new RoutingError('MAPBOX_TOKEN is not configured');
     url.searchParams.set('access_token', this.token);
     try {
-      const response = await this.request(url, { signal: AbortSignal.timeout(12000) });
-      if (!response.ok) throw new Error('provider error');
-      return await response.json();
+      return await this.cache.get(url.toString(), async () => {
+        const response = await this.request(url, { signal: AbortSignal.timeout(12000) });
+        if (!response.ok) throw new Error('provider error');
+        return await response.json();
+      });
     } catch { throw new RoutingError('Routing provider unavailable; retry later'); }
   }
   async contours(anchor: Point, mode: Mode, minutes: number[]): Promise<Contours> {
+    if (mode === 'transit') throw new RoutingError('Transit contours are not supported');
     const url = new URL(`https://api.mapbox.com/isochrone/v1/mapbox/${mode}/${anchor.join(',')}`);
     url.searchParams.set('contours_minutes', minutes.join(','));
     url.searchParams.set('polygons', 'true');
@@ -36,6 +41,7 @@ export class MapboxRouting {
     return data;
   }
   async matrix(anchor: Point, hotels: Hotel[], mode: Mode, direction: TravelQuery['direction']): Promise<Estimate[]> {
+    if (mode === 'transit') throw new RoutingError('Transit routing is not configured');
     const estimates: Estimate[] = [];
     // A batch reserves one of Mapbox's 25 coordinates for the anchor.
     for (let offset = 0; offset < hotels.length; offset += 24) {
@@ -65,7 +71,7 @@ export class MapboxRouting {
 }
 
 export function rankHotels(hotels: Hotel[], matrices: Partial<Record<Mode, Estimate[]>>, query: TravelQuery) {
-  const metric = query.sortBy === 'duration' ? 'durationSeconds' : 'distanceMeters';
+  const metric = query.sortBy === 'distance' ? 'distanceMeters' : 'durationSeconds';
   return hotels.flatMap((hotel, index) => {
     const travel = Object.fromEntries(query.modes.map(mode => [mode, matrices[mode]?.[index] ?? null]));
     const eligible = query.modes.filter(mode => {
@@ -76,12 +82,25 @@ export function rankHotels(hotels: Hotel[], matrices: Partial<Record<Mode, Estim
     if (!eligible.length || (query.match === 'all' && eligible.length !== query.modes.length)) return [];
     const bestMode = eligible.reduce((a, b) => travel[a]![metric] <= travel[b]![metric] ? a : b);
     return [{ hotel, travel, bestMode, score: travel[bestMode]![metric] }];
-  }).sort((a, b) => a.score - b.score || String(a.hotel._id).localeCompare(String(b.hotel._id)));
+  }).sort((a, b) => compareTravelRows(a,b,query));
+}
+
+export function compareTravelRows(a: any, b: any, query: Pick<TravelQuery,'sortBy'|'sortOrder'>) {
+  const value = (row: any): number|string|null => {
+    if (query.sortBy === 'name') return typeof row.hotel.name === 'string' ? row.hotel.name.toLowerCase() : null;
+    if (query.sortBy === 'price') return row.hotel.currency === 'USD' && Number.isFinite(row.hotel.priceFrom) ? row.hotel.priceFrom : null;
+    if (query.sortBy === 'rating') { const r=row.hotel.rating;return r?.reviewCount>0 && r.scale>0 && Number.isFinite(r.score) ? r.score/r.scale*10 : null; }
+    return row.score;
+  };
+  const x=value(a),y=value(b);
+  if(x===null && y!==null)return 1;if(y===null && x!==null)return -1;
+  const order=query.sortOrder==='desc'?-1:1;
+  return (x===null || y===null ? 0 : typeof x==='string' && typeof y==='string' ? x.localeCompare(y)*order : (Number(x)-Number(y))*order) || String(a.hotel._id).localeCompare(String(b.hotel._id));
 }
 
 // Outbound contours cannot safely exclude hotels on an inbound journey.
 export function spatialFilter(contours: Partial<Record<Mode, Contours>>, query: TravelQuery) {
-  if (query.direction === 'to-anchor') return {};
+  if (query.direction === 'to-anchor' || query.modes.includes('transit')) return {};
   const perMode = query.modes.map(mode => ({ $or: contours[mode]!.features
     .filter(f => Number(f.properties.contour) === query.maxMinutes)
     .map(f => ({ location: { $geoWithin: { $geometry: f.geometry } } })) }));

@@ -78,11 +78,11 @@ async function main() {
     assert.equal((await hook({ ...session, id: 'cs_unrelated', client_reference_id: randomUUID() })).status, 200);
     refunds.push({ id: 're_manual1', payment_intent: 'pi_test', amount: 2000, currency: 'usd', status: 'pending', metadata: { bookingId: booking.id } });
     const cancelPath = '/api/bookings/' + booking.id + '/cancel';
-    assert.equal((await post(cancelPath)).status, 503);
+    assert.equal((await post(cancelPath)).status, 202);
     refunds[0].status = 'succeeded';
     refunds.push({ ...refunds[0], id: 're_manual2', amount: 1000, metadata: {} });
-    assert.equal((await post(cancelPath)).status, 500, 'lost refund response leaves reservation intact');
-    assert.equal((await pool.query('SELECT status FROM bookings WHERE id=$1', [booking.id])).rows[0].status, 'confirmed');
+    assert.equal((await post(cancelPath)).status, 202, 'lost refund response preserves cancellation intent and inventory');
+    assert.equal((await pool.query('SELECT status FROM bookings WHERE id=$1', [booking.id])).rows[0].status, 'cancel_pending');
     assert.equal(refunds[2].amount, 7000);
     assert.equal((await post(cancelPath)).status, 200);
     assert.ok(pages >= 4); assert.equal(refunds.length, 3);

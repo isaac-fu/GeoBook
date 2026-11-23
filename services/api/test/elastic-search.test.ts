@@ -5,7 +5,7 @@ import { createApp } from '../src/app.ts';
 
 test('search projection excludes private/content fields and combines destinations', () => {
   const result = searchDocument({ _id: 'h1', name: 'Harbor', city: 'San Francisco', country: 'United States', priceFrom: 129, ownerEmail: 'private', images: ['private'], active: true });
-  assert.equal(result.destination, 'Harbor San Francisco United States');
+  assert.equal(result.destination, 'Harbor San Francisco United States SF');
   assert.equal(result.priceFrom, 129); assert.equal(result.hotelId, 'h1');
   assert.equal(result.ownerEmail, undefined); assert.equal(result.images, undefined);
   assert.equal(searchDocument({ _id: 'h2' }).priceFrom, null);

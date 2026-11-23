@@ -105,6 +105,7 @@ export function registerBookings(app: Express, pool: Pool, mongo: MongoClient, p
       if (!booking.cancel_requested_at && booking.check_in <= new Date().toISOString().slice(0, 10)) throw new HttpError(409, 'Online cancellation is available only before check-in.');
       // Commit the user's intent before any provider request. Crashes and pending refunds remain recoverable.
       await client.query("UPDATE bookings SET status='cancel_pending',cancel_requested_at=coalesce(cancel_requested_at,now()) WHERE id=$1", [id]);
+      await client.query('INSERT INTO sandbox_payments(booking_id) VALUES($1) ON CONFLICT DO NOTHING', [id]);
       await client.query('UPDATE sandbox_payments SET next_attempt_at=now() WHERE booking_id=$1', [id]);
       await client.query('COMMIT');
     } catch (e) { await client.query('ROLLBACK'); throw e; } finally { client.release(); }

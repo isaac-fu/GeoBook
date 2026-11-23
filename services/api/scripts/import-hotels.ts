@@ -26,8 +26,8 @@ async function main() {
       return point.lat >= region.bbox[0] && point.lon >= region.bbox[1] && point.lat <= region.bbox[2] && point.lon <= region.bbox[3];
     }).slice(0, region.limit).map((e: any) => {
       const tags = e.tags; const coordinates = e.center ?? e;
-      return { _id: `osm:${e.type}:${e.id}`, name: tags.name,
-        city: region.city, province: region.province, country: 'United States', countryCode: 'US',
+      return { _id: `osm:${e.type}:${e.id}`, name: tags['name:en'] || tags.name,
+        city: region.city, province: region.province, country: 'country' in region ? region.country : 'United States', countryCode: 'countryCode' in region ? region.countryCode : 'US',
         address: [tags['addr:housenumber'], tags['addr:street'], tags['addr:postcode']].filter(Boolean).join(' '),
         location: { type: 'Point', coordinates: [coordinates.lon, coordinates.lat] },
         priceFrom: null, currency: null, amenities: [], images: [], roomReferences: [], synthetic: false,

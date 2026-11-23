@@ -9,6 +9,7 @@ const Stripe = require('stripe');
 const { createApp } = require('../dist/app.js');
 
 async function main() {
+  process.env.PAYMENT_REQUIRED = 'false'; // Legacy optional checkout; required holds have a separate suite.
   const suffix = randomUUID().replaceAll('-', '');
   const schema = 'geobook_test_' + suffix;
   const dbName = 'geobook_test_' + suffix;
@@ -108,13 +109,13 @@ async function main() {
     assert.equal(await webhook(paymentSession, 'checkout.session.expired'), 200, 'old events use current provider state');
     assert.equal((await pg.query('SELECT status FROM sandbox_payments WHERE booking_id=$1', [winner.id])).rows[0].status, 'paid');
     failRefund = true;
-    assert.equal((await call('/bookings/' + winner.id + '/cancel', 'POST', {}, ownerCookie)).status, 500);
-    assert.equal((await pg.query('SELECT status FROM bookings WHERE id=$1', [winner.id])).rows[0].status, 'confirmed');
+    assert.equal((await call('/bookings/' + winner.id + '/cancel', 'POST', {}, ownerCookie)).status, 202);
+    assert.equal((await pg.query('SELECT status FROM bookings WHERE id=$1', [winner.id])).rows[0].status, 'cancel_pending');
     failRefund = false;
     // A manual partial refund must not be mistaken for a full refund, even with matching metadata.
     refunds.push({ id: 're_manual', payment_intent: paymentSession.payment_intent, amount: 1000, currency: 'usd', status: 'pending', metadata: { bookingId: winner.id } });
-    assert.equal((await call('/bookings/' + winner.id + '/cancel', 'POST', {}, ownerCookie)).status, 503);
-    assert.equal((await pg.query('SELECT status FROM bookings WHERE id=$1', [winner.id])).rows[0].status, 'confirmed');
+    assert.equal((await call('/bookings/' + winner.id + '/cancel', 'POST', {}, ownerCookie)).status, 202);
+    assert.equal((await pg.query('SELECT status FROM bookings WHERE id=$1', [winner.id])).rows[0].status, 'cancel_pending');
     refunds[0].status = 'succeeded';
 
     const replay = await call('/bookings','POST',{ ...input, requestKey: winner.request_key },ownerCookie);

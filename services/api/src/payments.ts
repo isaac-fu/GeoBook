@@ -203,7 +203,7 @@ export function payments(pool: Pool, stripe: Stripe | undefined = sandboxStripe(
       user(res, ['admin']);
       res.json({ data: (await pool.query(`SELECT b.id,b.hotel_name,b.status,b.hold_expires_at,b.cancel_requested_at,p.status AS payment_status,
         p.attempts,p.last_error,p.needs_review,p.checked_at,p.next_attempt_at FROM bookings b JOIN sandbox_payments p ON p.booking_id=b.id
-        WHERE b.status IN ('pending_payment','cancel_pending') OR p.needs_review ORDER BY p.needs_review DESC,p.next_attempt_at LIMIT 200`)).rows });
+        WHERE b.status IN ('pending_payment','cancel_pending') OR p.needs_review OR p.recovery_requested ORDER BY p.needs_review DESC,p.next_attempt_at LIMIT 200`)).rows });
     }));
     app.post('/api/admin/payments/:id/retry', route(async (req, res) => {
       user(res, ['admin']); const id = z.uuid().parse(req.params.id);

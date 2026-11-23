@@ -2,8 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import HotelPrice from './HotelPrice.jsx';
+import HotelRating from './HotelRating.jsx';
 import AnchorSearch from './AnchorSearch.jsx';
-import { money, today, hotelLink } from './client.jsx';
+import { api, money, today, hotelLink } from './client.jsx';
 import { readStay, saveStay } from './stay-selection.js';
 function startingStay() {
   const saved = readStay(), tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
@@ -12,8 +13,8 @@ function startingStay() {
   return { checkIn, checkOut, guests: Number(saved.guests) || 2 };
 }
 import './travel-map.css';
-const modes = ['walking', 'cycling', 'driving'];
-const colors = { walking: '#007c74', cycling: '#8b54bb', driving: '#dc7931' };
+const modes = ['walking', 'cycling', 'driving', 'transit'];
+const colors = { walking: '#007c74', cycling: '#8b54bb', driving: '#dc7931', transit:'#2053aa' };
 const hotelIcon = L.divIcon({
   className: 'travel-hotel-marker', iconSize: [36, 50], iconAnchor: [18, 50], tooltipAnchor: [0, -46],
   html: '<span class="travel-hotel-badge"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V3h14v18M3 21h18M10 21v-5h4v5M9 7h1m4 0h1M9 11h1m4 0h1"/></svg></span><span class="travel-hotel-stem"></span>',
@@ -90,14 +91,17 @@ export default function TravelSearch({ hotel, onBack }) {
   const [budget, setBudget] = useState(30), [distance, setDistance] = useState('');
   const [includeUnpriced, setIncludeUnpriced] = useState(true);
   const [price, setPrice] = useState(() => { const value = readStay().maxPrice; return value === '' || value == null ? 300 : value; }), [match, setMatch] = useState('any'), [sort, setSort] = useState('duration');
+  const [sortOrder,setSortOrder]=useState('asc'), [amenities,setAmenities]=useState([]), [minRating,setMinRating]=useState(0);
   const [result, setResult] = useState(null), [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(false), [error, setError] = useState('');
+  const [transitEnabled,setTransitEnabled]=useState(false), [radius,setRadius]=useState(50), [departure,setDeparture]=useState('');
+  useEffect(()=>{const c=new AbortController();api('/travel/config',{signal:c.signal}).then(r=>setTransitEnabled(r.transit)).catch(()=>{});return()=>c.abort();},[]);
   const request = useRef(null);
   function invalidate() { request.current?.abort(); setLoading(false); setResult(null); setError(''); setSelected(null); }
   function moveAnchor(point, label = 'Selected map coordinates', attribution = '') { invalidate(); setAnchor(point); setAnchorLabel(label); setAnchorAttribution(attribution); }
   function rememberStay() { saveStay(availableOnly ? { ...stay, maxPrice: price, fromTravel: true } : { checkIn: '', checkOut: '', guests: stay.guests }); }
   useEffect(() => () => request.current?.abort(), []);
-  async function search(e) {
+  async function search(e, sortSelection = sort, orderSelection = sortOrder) {
     e.preventDefault(); invalidate();
     if (!chosen.length) { setError('Choose at least one travel mode.'); return; }
     const controller = new AbortController(); request.current = controller; setLoading(true);
@@ -105,8 +109,9 @@ export default function TravelSearch({ hotel, onBack }) {
       const ringsMinutes = [...new Set([Math.max(1, Math.round(budget / 3)), Math.max(1, Math.round(budget * 2 / 3)), Number(budget)])];
       const response = await fetch('/api/hotels/travel-search', { method: 'POST', signal: controller.signal, headers: { 'Content-Type': 'application/json', 'X-GeoBook-Request': '1' }, body: JSON.stringify({
         anchor, modes: chosen, direction, ringsMinutes, maxMinutes: Number(budget),
+        radiusKm:Number(radius), ...(chosen.includes('transit') ? {departureTime:new Date(departure).toISOString()} : {}),
         ...(distance ? { maxDistanceMeters: Number(distance) * 1000 } : {}),
-        maxPrice: Number(price), includeUnpriced: availableOnly ? false : includeUnpriced, match, sortBy: sort, limit: 100,
+        maxPrice: Number(price), includeUnpriced: availableOnly ? false : includeUnpriced, match, sortBy: sortSelection, sortOrder: orderSelection, amenities, minRating:Number(minRating), limit: 100,
         ...(availableOnly ? { ...stay, guests: Number(stay.guests) } : {}),
       }) });
       const body = await response.json();
@@ -122,20 +127,28 @@ export default function TravelSearch({ hotel, onBack }) {
       <div className="pair"><label>Longitude<input type="number" step="any" min="-180" max="180" required value={anchor[0]} onChange={e => moveAnchor([Number(e.target.value), anchor[1]])}/></label><label>Latitude<input type="number" step="any" min="-90" max="90" required value={anchor[1]} onChange={e => moveAnchor([anchor[0], Number(e.target.value)])}/></label></div>
       <fieldset><legend>Your stay</legend><label className="check"><input type="checkbox" checked={availableOnly} onChange={e => setAvailableOnly(e.target.checked)}/> Only hotels with available rooms</label><div className="pair"><label>Check-in<input type="date" required={availableOnly} disabled={!availableOnly} min={today()} value={stay.checkIn} onChange={e => setStay({ ...stay, checkIn: e.target.value })}/></label><label>Check-out<input type="date" required={availableOnly} disabled={!availableOnly} min={stay.checkIn || today()} value={stay.checkOut} onChange={e => setStay({ ...stay, checkOut: e.target.value })}/></label></div><label>Guests in one room<input type="number" min="1" max="30" required disabled={!availableOnly} value={stay.guests} onChange={e => setStay({ ...stay, guests: e.target.value })}/></label><p className="muted">{availableOnly ? 'Only connected inventory is included. Availability is checked again when you book.' : 'Discovery mode includes hotels without booking inventory. Dates and guest count are not applied.'}</p></fieldset>
       <label>Journey<select value={direction} onChange={e => setDirection(e.target.value)}><option value="from-anchor">From this spot to a hotel</option><option value="to-anchor">From a hotel to this spot</option></select></label>
-      <fieldset><legend>How will you travel?</legend>{modes.map(mode => <label className="check" key={mode}><input type="checkbox" checked={chosen.includes(mode)} onChange={e => setChosen(e.target.checked ? [...chosen, mode] : chosen.filter(m => m !== mode))}/><span style={{ color: colors[mode] }}>●</span> {mode}</label>)}</fieldset>
+      <fieldset><legend>How will you travel?</legend>{modes.map(mode => <label className="check" key={mode}><input type="checkbox" disabled={mode==='transit'&&!transitEnabled} checked={chosen.includes(mode)} onChange={e => setChosen(e.target.checked ? [...chosen, mode] : chosen.filter(m => m !== mode))}/><span style={{ color: colors[mode] }}>●</span> {mode==='transit'?'Walking + public transit':mode}</label>)}</fieldset>
+      {!transitEnabled && <p className="muted">Public transit is not available on this server yet.</p>}
+      {chosen.includes('transit') && <label>Depart at (your device's local time)<input type="datetime-local" required value={departure} onChange={e=>setDeparture(e.target.value)}/></label>}
+      <label>Discover hotels within (km)<input type="number" min="1" max="200" required value={radius} onChange={e=>setRadius(e.target.value)}/></label><p className="muted">Ranks all matching candidates inside this radius, up to 480 hotels (60 with transit). Narrow the radius if the search is too broad.</p>
       <label>Travel budget <strong>{budget} min</strong><input type="range" min="3" max="60" step="3" value={budget} onChange={e => setBudget(Number(e.target.value))}/></label>
       <div className="pair"><label>Max route km<input type="number" min="0.1" max="1000" step="0.1" placeholder="Any distance" value={distance} onChange={e => setDistance(e.target.value)}/></label><label>Max room price / night (USD)<input type="number" min="0" step="0.01" required value={price} onChange={e => setPrice(e.target.value)}/></label></div>
       <label className="check"><input type="checkbox" disabled={availableOnly} checked={!availableOnly && includeUnpriced} onChange={e => setIncludeUnpriced(e.target.checked)}/> Include hotels with unknown rates</label>
       <label>Modes within budget<select value={match} onChange={e => setMatch(e.target.value)}><option value="any">At least one selected mode</option><option value="all">Every selected mode</option></select></label>
-      <label>Rank stays by<select value={sort} onChange={e => setSort(e.target.value)}><option value="duration">Fastest eligible travel time</option><option value="distance">Shortest eligible route distance</option></select></label>
+      <label>Rank stays by<select value={sort} onChange={e => setSort(e.target.value)}><option value="duration">Multi-modal travel time</option><option value="distance">Multi-modal route distance</option><option value="price">Nightly price (USD)</option><option value="rating">Published rating</option><option value="name">Hotel name</option></select></label>
+      <label>Order<select value={sortOrder} onChange={e=>setSortOrder(e.target.value)}><option value="asc">Ascending</option><option value="desc">Descending</option></select></label><label>Minimum published rating<select value={minRating} onChange={e=>setMinRating(Number(e.target.value))}><option value="0">Any, including unrated</option>{[7,8,9].map(n=><option key={n} value={n}>{n}+</option>)}</select></label><fieldset><legend>Required amenities</legend>{['wifi','parking','pool','breakfast','gym','accessible'].map(a=><label className="check" key={a}><input type="checkbox" checked={amenities.includes(a)} onChange={e=>setAmenities(e.target.checked?[...amenities,a]:amenities.filter(v=>v!==a))}/>{a}</label>)}</fieldset>
       <button className="search" disabled={loading}>{loading ? 'Finding your stays…' : 'Find stays →'}</button>
     </form></aside><section className="explore"><div className="map-wrap"><TravelMap hotel={hotel} anchor={anchor} onAnchor={moveAnchor} result={result} visible={visible} selected={selected} onSelect={setSelected}/></div>
       <div className="map-marker-legend"><span><i className="hotel-key" aria-hidden="true">▥</i> Hotel · fixed location</span><span><i className="anchor-key" aria-hidden="true">⊕</i> Travel anchor · click map to move</span></div><div className="legend"><span>Show contours:</span>{modes.map(mode => <label key={mode}><input type="checkbox" checked={visible.includes(mode)} onChange={e => setVisible(e.target.checked ? [...visible, mode] : visible.filter(m => m !== mode))}/><span style={{ color: colors[mode] }}>{mode}</span></label>)}</div>
       {direction === 'to-anchor' && <p className="notice">Contours show travel from the selected spot. Hotel rankings use the reverse journey to your spot.</p>}
+      {chosen.includes('transit') && <p className="notice">Transit estimates combine walking, transfers, and waiting from your departure time. Transit rings are not available. Results depend on the transit schedules loaded by this server.</p>}
+      {result && <p className="muted">Checked {result.meta.candidateCount} hotels within {result.meta.radiusKm} km. Routing estimates may be reused for up to 60 seconds; room availability is rechecked.</p>}
+      {result?.data.find(row=>row.hotel._id===selected)?.travel.transit?.legs && <section className="notice"><strong>Selected hotel's walking + transit journey</strong><p>{result.data.find(row=>row.hotel._id===selected).travel.transit.legs.map(leg=>`${leg.mode} (${(leg.distanceMeters/1000).toFixed(1)} km)`).join(' → ')}</p><p>Time includes waiting from your requested departure. Route choice is the provider's earliest-arrival itinerary, not a guarantee of the shortest-distance transit route.</p></section>}
       <div aria-live="polite">{error && <p className="error" role="alert">{error}</p>}{loading && <p className="notice">Calculating reachable areas and hotel journeys…</p>}
-      <div className="results-title"><h2>{result ? `${result.meta.matchedCount} stays within reach` : 'Find a stay that fits your day'}</h2>{result && <span className="muted">{result.meta.availabilityApplied ? 'Available rooms · ' : 'Discovery only · '}Best eligible mode · {sort === 'duration' ? 'travel time' : 'route distance'}</span>}</div>
+      <div className="results-title"><h2>{result ? `${result.meta.matchedCount} stays within reach` : 'Find a stay that fits your day'}</h2>{result && <span className="muted">{result.meta.availabilityApplied ? 'Available rooms · ' : 'Discovery only · '}Best eligible mode · {{duration:'travel time',distance:'route distance',price:'nightly price',rating:'published rating',name:'hotel name'}[sort]} · {sortOrder}</span>}</div>
+      {result && <div className="filter-grid" aria-label="Sort travel results"><label>Sort results by<select disabled={loading} value={sort} onChange={e=>{setSort(e.target.value);search(e,e.target.value,sortOrder);}}><option value="duration">Multi-modal travel time</option><option value="distance">Multi-modal route distance</option><option value="price">Nightly price (USD)</option><option value="rating">Published rating</option><option value="name">Hotel name</option></select></label><label>Order<select disabled={loading} value={sortOrder} onChange={e=>{setSortOrder(e.target.value);search(e,sort,e.target.value);}}><option value="asc">Ascending (low to high / A–Z)</option><option value="desc">Descending (high to low / Z–A)</option></select></label><p className="muted">Travel sorting compares each hotel's best eligible mode. Descending reverses hotel order, not mode selection. Unknown prices and ratings appear last.</p></div>}
       {!result && !loading && <p className="muted">Your ranked hotels and travel-time contours will appear after a search.</p>}
       {result?.data.length === 0 && <p>No stays match these budgets. Try increasing the time or price limit.</p>}
-      {result?.data.map((row, i) => <article className={`hotel ${selected === row.hotel._id ? 'selected' : ''}`} key={row.hotel._id}><span className="rank">{i + 1}</span><div><button type="button" className="text-button" onClick={() => setSelected(row.hotel._id)} aria-label={'Highlight ' + row.hotel.name + ' on map'}><h3>{row.hotel.name ?? 'Hotel'}</h3></button><p>{row.hotel.city} · <HotelPrice hotel={row.hotel}/></p>{row.availability && <p>{row.availability.availableRooms} available room(s) · {money(row.availability.totalCents)} for {row.availability.nights} nights<br/>{row.availability.roomName} · {row.availability.rateName}</p>}<div className="estimates">{Object.entries(row.travel).map(([mode, value]) => <span key={mode} style={{ borderColor: colors[mode] }}>{mode}: {value ? `${Math.ceil(value.durationSeconds / 60)} min · ${(value.distanceMeters / 1000).toFixed(1)} km` : 'No route'}</span>)}</div><a className="explore-button travel-book-link" href={hotelLink(row.hotel._id)} onClick={rememberStay}>{row.availability ? 'View hotel & choose a room' : 'View hotel'}</a></div><span className="best">Best by<br/><strong>{row.bestMode}</strong></span></article>)}</div>
+      {result?.data.map((row, i) => <article className={`hotel ${selected === row.hotel._id ? 'selected' : ''}`} key={row.hotel._id}><span className="rank">{i + 1}</span><div><button type="button" className="text-button" onClick={() => setSelected(row.hotel._id)} aria-label={'Highlight ' + row.hotel.name + ' on map'}><h3>{row.hotel.name ?? 'Hotel'}</h3></button><p>{row.hotel.city} · <HotelPrice hotel={row.hotel}/></p><HotelRating hotel={row.hotel}/>{row.availability && <p>{row.availability.availableRooms} available room(s) · {money(row.availability.totalCents)} for {row.availability.nights} nights<br/>{row.availability.roomName} · {row.availability.rateName}</p>}<div className="estimates">{Object.entries(row.travel).map(([mode, value]) => <span key={mode} style={{ borderColor: colors[mode] }}>{mode}: {value ? `${Math.ceil(value.durationSeconds / 60)} min · ${(value.distanceMeters / 1000).toFixed(1)} km` : 'No route'}</span>)}</div><a className="explore-button travel-book-link" href={hotelLink(row.hotel._id)} onClick={rememberStay}>{row.availability ? 'View hotel & choose a room' : 'View hotel'}</a></div><span className="best">Best by<br/><strong>{row.bestMode}</strong></span></article>)}</div>
     </section></div></section></>;
 }

@@ -1,5 +1,9 @@
 # Midtown hotel catalog
 
+## Seoul expansion
+
+`osm-seoul.json` contains 30 central-Seoul hotel locations retrieved on 2026-11-23 from https://overpass-api.de/api/interpreter, bounded by latitude 37.550–37.580 and longitude 126.970–127.010. Geography is assigned as Seoul, South Korea (KR). English names are used when supplied by OSM, otherwise the original name is retained. Each record preserves its source URL and retrieval timestamp. Rates, ratings, amenities, and inventory are unknown; no booking availability is implied. The ODbL attribution and center-coordinate caveats below apply. This file is separate from the fictional, bookable Seoul demo seed.
+
 ## California and New York expansion
 
 `osm-california-new-york.json` adds 86 records retrieved on 2026-11-11 via the North America Overpass mirror at https://ovp.dresel.systems/api-na/interpreter:

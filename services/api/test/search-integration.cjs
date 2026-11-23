@@ -24,6 +24,11 @@ async function main() {
     assert.deepEqual((await find('', 'price')).ids, ['h1','h2','h3']);
     assert.deepEqual((await find('California', 'name', ['h2'])).ids, []);
     assert.equal((await rebuildSearch(mongo, pool, es)).skipped, true);
+    docs.push({ _id:'h4', name:'Seoul House', city:'Seoul', province:'Seoul', country:'South Korea', countryCode:'KR', priceFrom:100, rating:{score:4.5,scale:5,reviewCount:20} });
+    await rebuildSearch(mongo,pool,es);
+    for(const term of ['서울','대한민국','Republic of Korea']) assert.ok((await find(term)).ids.includes('h4'));
+    assert.ok((await find('NYC')).ids.includes('h2'));
+    const rated=await es.search({q:'',page:1,sort:'rating',sortOrder:'desc'},docs.map(d=>d._id));assert.equal(rated.ids[0],'h4');
     docs = docs.slice(1); await rebuildSearch(mongo, pool, es);
     assert.equal((await find('Harbor', 'relevance', ['h1','h2','h3'])).total, 0);
     console.log('PASS: real Elasticsearch mappings, typo/prefix/accent matching, destination matching, price sorting, eligibility, unchanged snapshot, deletion and alias replacement.');

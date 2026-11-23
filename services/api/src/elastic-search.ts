@@ -8,7 +8,12 @@ export function searchDocument(hotel: any) {
   const doc: any = { hotelId: String(hotel._id) };
   for (const field of fields) doc[field] = typeof hotel[field] === 'string' ? hotel[field] : '';
   doc.destination = fields.map(field => doc[field]).filter(Boolean).join(' ');
+  const cityAliases: Record<string,string> = { seoul:'서울 서울특별시', 'new york':'NYC New York City', 'san francisco':'SF', 'los angeles':'LA' };
+  doc.aliases = cityAliases[String(hotel.city || '').toLowerCase()] || '';
+  if(hotel.countryCode==='KR')doc.aliases+=' Korea Republic of Korea 대한민국 한국';
+  doc.destination += doc.aliases ? ' '+doc.aliases : '';
   doc.priceFrom = typeof hotel.priceFrom === 'number' && Number.isFinite(hotel.priceFrom) ? hotel.priceFrom : null;
+  doc.ratingScore = hotel.rating?.reviewCount > 0 && hotel.rating.scale > 0 && Number.isFinite(hotel.rating.score) ? hotel.rating.score / hotel.rating.scale * 10 : null;
   return doc;
 }
 export const searchMapping = {
@@ -16,12 +21,14 @@ export const searchMapping = {
   properties: {
     hotelId: { type: 'keyword' },
     priceFrom: { type: 'double' },
+    ratingScore: { type: 'double' },
+    aliases: { type: 'text', analyzer: 'folded' },
     name: { type: 'text', analyzer: 'folded', fields: { sort: { type: 'keyword', normalizer: 'folded_keyword' } } },
     ...Object.fromEntries(fields.filter(f => f !== 'name').map(f => [f, { type: 'text', analyzer: 'folded' }])),
     destination: { type: 'search_as_you_type', analyzer: 'folded' },
   },
 };
-export type SearchInput = { q: string; page: number; sort: 'relevance' | 'name' | 'price' };
+export type SearchInput = { q: string; page: number; sort: 'relevance' | 'name' | 'price' | 'rating'; sortOrder?: 'asc'|'desc' };
 export function elasticQuery(input: SearchInput, ids: string[], size = 20) {
   if (ids.length > SEARCH_LIMIT || input.page * size > 10000) throw new Error('Search window exceeded');
   return { from: (input.page - 1) * size, size, track_total_hits: true, _source: ['hotelId'], timeout: '2s',
@@ -30,7 +37,7 @@ export function elasticQuery(input: SearchInput, ids: string[], size = 20) {
       { multi_match: { query: input.q, type: 'bool_prefix', operator: 'and', fields: ['destination', 'destination._2gram', 'destination._3gram'], boost: 2 } },
       { multi_match: { query: input.q, type: 'phrase', fields: ['name^4', 'city^3', 'province^2', 'state^2', 'country'] } },
     ] } }] : [{ match_all: {} }] } },
-    sort: input.sort === 'price' ? [{ priceFrom: { order: 'asc', missing: '_last' } }, { hotelId: 'asc' }] : input.sort === 'name' || !input.q ? [{ 'name.sort': 'asc' }, { hotelId: 'asc' }] : [{ _score: 'desc' }, { hotelId: 'asc' }],
+    sort: input.sort === 'price' || input.sort === 'rating' ? [{ [input.sort === 'price' ? 'priceFrom' : 'ratingScore']: { order: input.sortOrder || 'asc', missing: '_last', unmapped_type:'double' } }, { hotelId: 'asc' }] : input.sort === 'name' || !input.q ? [{ 'name.sort': input.sortOrder || 'asc' }, { hotelId: 'asc' }] : [{ _score: input.sortOrder || 'desc' }, { hotelId: 'asc' }],
   };
 }
 export class ElasticSearch {
@@ -64,11 +71,11 @@ export async function rebuildSearch(mongo: MongoClient, pool: Pool, elastic: Ela
   try {
     held = (await lock.query('SELECT pg_try_advisory_lock(731903,hashtext($1)) AS held', [elastic.alias])).rows[0].held;
     if (!held) return { skipped: true, reason: 'Another indexer is running' };
-    const projection = Object.fromEntries([...fields, 'priceFrom'].map(field => [field, 1]));
+    const projection = Object.fromEntries([...fields, 'priceFrom', 'rating'].map(field => [field, 1]));
     const hotels = await mongo.db('geobook').collection('hotels').find({ active: { $ne: false } }, { projection }).sort({ _id: 1 }).limit(SEARCH_LIMIT + 1).toArray();
     if (hotels.length > SEARCH_LIMIT) throw new Error('Catalog exceeds the supported search limit');
     const docs = hotels.map(searchDocument);
-    const fingerprint = createHash('sha256').update(JSON.stringify({ version: 1, docs })).digest('hex');
+    const fingerprint = createHash('sha256').update(JSON.stringify({ version: 3, docs })).digest('hex');
     let previous: any = {};
     try { previous = await elastic.request(`/${elastic.alias}/_mapping`); } catch (error) { if ((error as any).status !== 404) throw error; }
     if (Object.values(previous).some((entry: any) => entry.mappings?._meta?.fingerprint === fingerprint)) return { skipped: true, count: docs.length };

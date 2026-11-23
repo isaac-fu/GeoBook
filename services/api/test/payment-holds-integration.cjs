@@ -71,7 +71,27 @@ async function main() {
     const queue=await call('/admin/payments',{}, {'x-role':'admin'},'GET');assert.ok(queue.body.data.some(p=>p.id===outage.booking.id&&p.needs_review));
     offline=false;assert.equal((await call('/admin/payments/'+outage.booking.id+'/retry',{}, {'x-role':'admin'})).status,200);assert.equal((await status(outage.booking.id)).status,'expired');
     const pending=await reserve();assert.equal((await call('/bookings/'+pending.booking.id+'/cancel')).status,200);assert.equal((await status(pending.booking.id)).status,'cancelled');
-    console.log('PASS: 8-way hold race, hold inventory exclusion, one Checkout across concurrent requests, missed-webhook confirmation, one confirmation event, durable pending refunds, abandoned holds, lost Checkout recovery, session expiry, expiry/payment race, outage fail-closed, review queue authorization and admin retry.');
+    const late=sessions.get('geobook-checkout-'+expiring.booking.id);late.status='complete';late.payment_status='paid';
+    assert.equal(await webhook(late),503,'a pending late-payment refund must remain recoverable');
+    const lateQueue=await call('/admin/payments',{}, {'x-role':'admin'},'GET');assert.ok(lateQueue.body.data.some(p=>p.id===expiring.booking.id));
+    refunds.at(-1).status='succeeded';await recover();
+    assert.equal((await status(expiring.booking.id)).status,'expired','late payment cannot resurrect released inventory');
+    assert.equal((await status(expiring.booking.id)).payment_status,'refunded');
+    // A committed cancellation must survive process loss before its first provider/local reconciliation.
+    const legacy=(await pool.query("INSERT INTO bookings(user_id,hotel_id,room_id,stay,total_cents,demo) VALUES($1,'demo:holds',$2,daterange(CURRENT_DATE+10,CURRENT_DATE+12,'[)'),20000,true) RETURNING id",[user,randomUUID()])).rows[0].id;
+    const originalReconcile=payment.reconcile;payment.reconcile=async()=>({pending:true});
+    assert.equal((await call('/bookings/'+legacy+'/cancel')).status,202);payment.reconcile=originalReconcile;
+    await recover();assert.equal((await status(legacy)).status,'cancelled','worker recovers legacy cancellation without a prior checkout');
+    const capped=[];for(let i=0;i<5;i++)capped.push(await reserve());
+    assert.equal((await call('/bookings',await input())).status,429,'account cannot hoard more than five holds');
+    const replay=await call('/bookings',capped[0].input);assert.equal(replay.status,200);assert.equal(replay.body.data.id,capped[0].booking.id);
+    await pool.query("UPDATE bookings SET hold_expires_at=now()-interval '1 second' WHERE status='pending_payment'");
+    await pool.query('UPDATE sandbox_payments SET next_attempt_at=now()');
+    await Promise.all([payment.reconcileBatch(),payment.reconcileBatch()]);
+    for(const hold of capped){assert.equal((await status(hold.booking.id)).status,'expired');assert.equal((await pool.query("SELECT 1 FROM outbox WHERE event_type='booking.expired' AND payload->>'bookingId'=$1",[hold.booking.id])).rowCount,1);}
+    const workerOutput=require('node:child_process').execFileSync(process.execPath,[require('node:path').resolve(__dirname,'../dist/payment-reconciler.js'),'--once'],{encoding:'utf8',timeout:15000,env:{...process.env,STRIPE_SECRET_KEY:'',PGOPTIONS:'-c search_path='+schema+',public'}});
+    assert.match(workerOutput,/Payment recovery checked: 0/);
+    console.log('PASS: 8-way hold race, hold inventory exclusion, concurrent Checkout, missed webhooks, one confirmation event, pending refunds, lost responses, expiry/payment race, outage fail-closed, authorized admin retry, legacy cancellation restart recovery, five-hold cap, concurrent recovery workers, one expiry event, and standalone worker startup.');
   } finally {if(server)await new Promise(resolve=>server.close(resolve));await pool.end();if(created)await root.query('DROP SCHEMA "'+schema+'" CASCADE');await root.end();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
