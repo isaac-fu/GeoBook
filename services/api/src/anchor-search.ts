@@ -2,13 +2,13 @@ import type { Express } from 'express';
 import { z } from 'zod';
 import { HttpError, route } from './http.js';
 const point = z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]);
-const input = z.object({ q: z.string().trim().min(2).max(256), proximity: point });
+const input = z.object({ q: z.string().trim().min(2).max(256), proximity: point.optional() });
 export class MapboxPlaces {
   constructor(private token: string, private request: typeof fetch = fetch) {}
   async search(query: z.infer<typeof input>, signal?: AbortSignal) {
     if (!this.token) throw new HttpError(503, 'Location search needs MAPBOX_TOKEN. You can still choose an anchor on the map.');
     const url = new URL('https://api.mapbox.com/search/searchbox/v1/forward');
-    url.search = new URLSearchParams({ q: query.q, proximity: query.proximity.join(','), limit: '5', language: 'en', access_token: this.token }).toString();
+    url.search = new URLSearchParams({ q: query.q, ...(query.proximity ? {proximity:query.proximity.join(',')} : {}), limit: '5', language: 'en', access_token: this.token }).toString();
     let data;
     try {
       const response = await this.request(url, { redirect: 'error', signal: AbortSignal.any([AbortSignal.timeout(10000), ...(signal ? [signal] : [])]) });

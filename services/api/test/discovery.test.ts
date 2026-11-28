@@ -16,6 +16,11 @@ test('HTTP discovery facets cover all matches and validate filter input with Ela
     for(const fallback of [false,true]){offline=fallback;const response=await fetch(base+'/api/hotels?q=Seoul&amenities=wifi&minRating=0&facets=true');const body=await response.json();assert.equal(response.status,200);assert.equal(body.facets.total,2);assert.equal(body.facets.amenities.find((a:any)=>a.value==='pool').count,1);assert.equal(body.meta.degraded,fallback);}
     assert.ok(seen.every(f=>JSON.stringify(f).includes('amenities')));
     assert.equal((await fetch(base+'/api/hotels?amenities=unknown')).status,400);assert.equal((await fetch(base+'/api/hotels?minRating=11')).status,400);
+    const interpret=(body:any)=>fetch(base+'/api/hotels/interpret',{method:'POST',headers:{'Content-Type':'application/json','X-GeoBook-Request':'1'},body:JSON.stringify(body)});
+    const interpreted=await interpret({text:'Seoul tomorrow for two nights',referenceDate:'2026-12-31'});
+    assert.equal(interpreted.status,200);assert.equal(interpreted.headers.get('cache-control'),'no-store');
+    assert.equal((await interpreted.json()).filters.checkOut,'2027-01-03');
+    assert.equal((await interpret({text:'Seoul tomorrow',referenceDate:'2027-02-30'})).status,400);
   }finally{await new Promise<void>(resolve=>server.close(()=>resolve()));}
 });
 

@@ -1,10 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { api } from './client.jsx';
 
-export default function AnchorSearch({ anchor, onSelect }) {
-  const [query, setQuery] = useState(''), [results, setResults] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
+export default function AnchorSearch({ anchor, onSelect, initialQuery = '' }) {
+  const [query, setQuery] = useState(initialQuery), [results, setResults] = useState(null), [busy, setBusy] = useState(false), [error, setError] = useState('');
   const pending = useRef(null);
-  useEffect(() => { pending.current?.abort(); setBusy(false); setResults(null); }, [anchor[0], anchor[1]]);
+  useEffect(() => { pending.current?.abort(); setBusy(false); setResults(null); }, [anchor?.[0], anchor?.[1]]);
   useEffect(() => () => pending.current?.abort(), []);
   async function search(e) {
     e.preventDefault(); pending.current?.abort(); const c = new AbortController(); pending.current = c;

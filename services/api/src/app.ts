@@ -28,14 +28,15 @@ export function createApp(mongo: MongoClient, pool: Pool, mailer?: AccountMailer
   registerTravelSearch(app, mongo, pool);
   registerAnchorSearch(app);
   app.post('/api/hotels/interpret', route(async (req, res) => {
-    res.json(interpretSearch(z.object({ text: z.string().trim().min(1).max(120) }).parse(req.body).text));
+    const input=z.object({ text: z.string().trim().min(1).max(256), referenceDate: z.iso.date().optional() }).parse(req.body);
+    res.set('Cache-Control','no-store').json(interpretSearch(input.text,input.referenceDate));
   }));
   app.get('/api/health/ready', route(async (_req, res) => {
     await mongo.db('geobook').command({ ping: 1 }); await pool.query('SELECT 1');
     res.json({ ok: true, hotels: await mongo.db('geobook').collection('hotels').countDocuments() });
   }));
   app.get('/api/hotels', route(async (req, res) => {
-    const data = z.object({ q: z.string().trim().max(120).default(''), page: z.coerce.number().int().min(1).max(500).default(1),
+    const data = z.object({ q: z.string().trim().max(256).default(''), page: z.coerce.number().int().min(1).max(500).default(1),
       minPrice: z.coerce.number().nonnegative().default(0), maxPrice: z.coerce.number().nonnegative().optional(),
       sort: z.enum(['relevance', 'name', 'price', 'rating']).default('relevance'), sortOrder: z.enum(['asc','desc']).optional(), demo: z.enum(['true', 'false']).optional(),
       amenities: z.string().default('').transform(s => s ? s.split(',') : []).pipe(z.array(amenitySchema).max(6)),
