@@ -19,10 +19,11 @@ test('partial and manual refunds only count their actual successful amount', () 
   const refund = { payment_intent: 'pi_test', currency: 'usd', amount: 2500, status: 'succeeded', metadata: { bookingId: 'booking' } };
   assert.equal(refundBalance([refund] as any, 'pi_test', booking), 7500);
   assert.equal(refundBalance([refund, { ...refund, amount: 7500, metadata: {} }] as any, 'pi_test', booking), 0);
-  for (const change of [{ status: 'pending' }, { status: 'requires_action' }, { status: 'failed' }, { status: 'canceled' }, { currency: 'eur' }, { amount: 10001 }, { amount: -1 }, { payment_intent: 'other' }]) {
+  for (const change of [{ status: 'pending' }, { status: 'requires_action' }, { currency: 'eur' }, { amount: 10001 }, { amount: -1 }, { payment_intent: 'other' }]) {
     assert.throws(() => refundBalance([{ ...refund, ...change }] as any, 'pi_test', booking));
   }
-  assert.equal(refundBalance([{ ...refund, status: 'failed', metadata: {} }] as any, 'pi_test', booking), 10000);
+  for(const status of ['failed','canceled']) assert.equal(refundBalance([{ ...refund, status }] as any, 'pi_test', booking), 10000);
+  assert.throws(()=>refundBalance([1,2,3].map(id=>({...refund,id:String(id),status:'failed'})) as any,'pi_test',booking));
 });
 
 test('checkout redirects are restricted to the hosted Stripe HTTPS destination', () => {

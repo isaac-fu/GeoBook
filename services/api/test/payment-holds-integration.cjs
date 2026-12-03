@@ -23,6 +23,7 @@ async function main() {
     const sessions = new Map(), refunds = [], sdk = new Stripe('sk_test_fixture');
     let lostCreate=false, offline=false, refundPending=true, raceExpire=false;
     const provider = { webhooks: sdk.webhooks, checkout: { sessions: {
+      list: async () => ({ data:[...sessions.values()], has_more:false }),
       create: async (data, options) => {
         if(sessions.has(options.idempotencyKey)) return sessions.get(options.idempotencyKey);
         assert.ok(data.expires_at >= Date.now()/1000+30*60-2);
@@ -52,9 +53,9 @@ async function main() {
     assert.equal((await availability(pool,'demo:holds',stay)).rooms.length,0);
     assert.equal((await pool.query("SELECT 1 FROM outbox WHERE event_type='booking.created'")).rowCount,0);
     assert.equal((await call('/bookings/'+first.id+'/checkout',{}, {'x-user':stranger})).status,404);
-    const checks=await Promise.all(Array.from({length:4},()=>checkout(first.id)));assert.ok(checks.every(r=>r.status===200));assert.equal(sessions.size,1);
+    const checks=await Promise.all(Array.from({length:4},()=>checkout(first.id)));assert.ok(checks.every(r=>[200,503].includes(r.status)));for(const response of checks)if(response.status===503)assert.equal((await checkout(first.id)).status,200);assert.equal(sessions.size,1);
     const session=sessions.get('geobook-checkout-'+first.id);session.status='complete';session.payment_status='paid';await recover();
-    assert.equal((await status(first.id)).status,'confirmed');
+    assert.equal((await status(first.id)).status,'confirmed',JSON.stringify((await pool.query('SELECT last_error,needs_review,attempts FROM sandbox_payments WHERE booking_id=$1',[first.id])).rows));
     async function webhook(s){const payload=JSON.stringify({id:'evt_'+randomUUID(),type:'checkout.session.completed',livemode:false,data:{object:s}});const r=await fetch(base+'/api/payments/webhook',{method:'POST',headers:{'content-type':'application/json','stripe-signature':sdk.webhooks.generateTestHeaderString({payload,secret:process.env.STRIPE_WEBHOOK_SECRET})},body:payload});return r.status;}
     assert.deepEqual(await Promise.all([webhook(session),webhook(session)]),[200,200]);
     assert.equal((await pool.query("SELECT 1 FROM outbox WHERE event_type='booking.created' AND payload->>'bookingId'=$1",[first.id])).rowCount,1);

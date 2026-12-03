@@ -30,6 +30,7 @@ async function main() {
     process.env.STRIPE_WEBHOOK_SECRET = 'whsec_integration_only';
     const sessions = new Map(), refunds = []; let failRefund = false, loseCheckoutResponse = true;
     const fakeStripe = { webhooks: stripeSdk.webhooks, checkout: { sessions: {
+      list: async () => ({ data:[...sessions.values()], has_more:false }),
       create: async (data, options) => {
         if (sessions.has(options.idempotencyKey)) return sessions.get(options.idempotencyKey);
         const session = { id: 'cs_test_' + randomUUID(), mode: data.mode, livemode: false, client_reference_id: data.client_reference_id, amount_total: data.line_items[0].price_data.unit_amount, currency: data.line_items[0].price_data.currency, status: 'open', payment_status: 'unpaid', url: 'https://checkout.stripe.com/test', payment_intent: 'pi_' + randomUUID() };
@@ -103,7 +104,9 @@ async function main() {
     paymentSession.amount_total--;
     // Simulate a lost local session-id commit: the persisted intent recovers it with Stripe's creation key.
     await pg.query('UPDATE sandbox_payments SET session_id=NULL WHERE booking_id=$1', [winner.id]);
-    assert.deepEqual(await Promise.all(Array.from({ length: 4 }, () => webhook(paymentSession, undefined, true, retriedEvent))), [200,200,200,200]);
+    const deliveries=await Promise.all(Array.from({ length: 4 }, () => webhook(paymentSession, undefined, true, retriedEvent)));
+    assert.ok(deliveries.every(status=>[200,503].includes(status)));
+    for(const status of deliveries)if(status===503)assert.equal(await webhook(paymentSession,undefined,true,retriedEvent),200);
     assert.equal((await pg.query('SELECT 1 FROM payment_webhook_receipts WHERE event_id=$1', [retriedEvent])).rowCount, 1);
     assert.equal(sessions.size, 1);
     assert.equal(await webhook(paymentSession, 'checkout.session.expired'), 200, 'old events use current provider state');

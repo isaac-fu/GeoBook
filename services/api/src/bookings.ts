@@ -96,9 +96,11 @@ export function registerBookings(app: Express, pool: Pool, mongo: MongoClient, p
   }));
   app.post('/api/bookings/:id/cancel', route(async (req, res) => {
     const current = user(res); const id = z.uuid().parse(req.params.id);
+    await payment.limit('user:'+current.id); await payment.limit('ip:'+req.ip);
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
+      await client.query("SET LOCAL lock_timeout='2s'");
       const result = await client.query(`${bookingSelect} WHERE b.id=$1 AND b.user_id=$2 FOR UPDATE OF b`, [id, current.id]);
       const booking = result.rows[0]; if (!booking) throw new HttpError(404, 'Reservation not found.');
       if (['cancelled','expired'].includes(booking.status)) { await client.query('COMMIT'); res.json({ data: booking }); return; }
